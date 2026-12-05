@@ -1,0 +1,34 @@
+:root {
+  /* Core */
+  --cd-black: #030509;
+  --cd-midnight: #080F1D;
+  --cd-surface: #101827;
+
+  /* Typography */
+  --cd-ivory: #F4F3EF;
+  --cd-muted: #929CAB;
+  --cd-silver: #D9E0E8;
+
+  /* Accents */
+  --cd-platinum: #AAB7C8;
+  --cd-gold: #C8A96B;
+  --cd-blue: #315D91;
+  --cd-violet: #6550A0;
+
+  /* Borders */
+  --cd-border: #252F3D;
+
+  /* Fonts */
+  --cd-heading: "Cormorant Garamond", serif;
+  --cd-body: "Manrope", sans-serif;
+  --cd-label: "IBM Plex Mono", monospace;
+
+  /* Layout */
+  --cd-radius: 14px;
+  --cd-section-space: 120px;
+  --cd-container: 1440px;
+
+  /* Effects */
+  --cd-transition: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --cd-shadow: 0 20px 60px #00000055;
+}

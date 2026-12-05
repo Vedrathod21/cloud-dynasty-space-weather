@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" fill="none">
+  <rect width="640" height="160" fill="#030509"/>
+  <g transform="translate(36, 32)">
+    <circle cx="48" cy="48" r="42" stroke="#252F3D" stroke-width="1"/>
+    <ellipse cx="48" cy="48" rx="38" ry="14" transform="rotate(-22 48 48)" stroke="#C8A96B" stroke-width="1.2"/>
+    <path d="M48 16L54 42L80 48L54 54L48 80L42 54L16 48L42 42L48 16Z" stroke="#F4F3EF" stroke-width="1.2" fill="#080F1D"/>
+    <circle cx="48" cy="48" r="4" fill="#C8A96B"/>
+  </g>
+  <text x="152" y="78" fill="#F4F3EF" font-family="Cormorant Garamond, Georgia, serif" font-size="40" font-weight="600" letter-spacing="4">CLOUD DYNASTY</text>
+  <text x="154" y="106" fill="#C8A96B" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="3">BEYOND BOUNDARIES · BEYOND TIME</text>
+</svg>

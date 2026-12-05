@@ -1,0 +1,32 @@
+{
+  "brand": {
+    "name": "Cloud Dynasty",
+    "tagline": "Beyond Boundaries, Beyond Time.",
+    "signature": "Built on Vision, United by Purpose, Defined by Infinity.",
+    "philosophy": "Infinite Possibilities, One Eternal Dynasty.",
+    "visualDirection": "Hybrid Eternal"
+  },
+  "colors": {
+    "infiniteBlack": "#030509",
+    "midnightNavy": "#080F1D",
+    "surfaceSlate": "#101827",
+    "cloudSilver": "#D9E0E8",
+    "eternalIvory": "#F4F3EF",
+    "mutedPlatinum": "#929CAB",
+    "royalPlatinum": "#AAB7C8",
+    "dynastyGold": "#C8A96B",
+    "cosmicBlue": "#315D91",
+    "nebulaViolet": "#6550A0",
+    "borderHairline": "#252F3D"
+  },
+  "typography": {
+    "primaryHeadings": "Cormorant Garamond",
+    "bodyTypography": "Manrope",
+    "technicalLabels": "IBM Plex Mono"
+  },
+  "layout": {
+    "radiusPx": 14,
+    "sectionSpacePx": 120,
+    "containerMaxWidthPx": 1440
+  }
+}

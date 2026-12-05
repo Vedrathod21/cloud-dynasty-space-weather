@@ -1,0 +1,86 @@
+name: Cloud Dynasty CI-CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies (frozen bun.lock)
+        run: bun install --frozen-lockfile
+
+      - name: Dependency security audit
+        run: bun audit
+
+      - name: TypeScript strict typecheck
+        run: npm run lint
+
+      - name: Run automated Node/TS test suite
+        run: npm test
+
+      - name: Build production frontend, server bundle & deliverable ZIP
+        run: npm run build
+
+      - name: Verify Python FastAPI syntax parity
+        run: python3 -m py_compile backend-fastapi/*.py
+
+      - name: Upload production build & archive artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-dynasty-release-bundle
+          retention-days: 14
+          path: |
+            dist/
+            dist-server/
+            public/downloads/cloud-dynasty-space-weather-package.zip
+            public/downloads/package-manifest.json
+
+  docker-smoke-test:
+    runs-on: ubuntu-latest
+    needs: verify-and-build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker production image
+        run: docker build -t cloud-dynasty-space-weather:ci .
+
+      - name: Start container with SQLite volume and run smoke checks
+        run: |
+          docker volume create cd_ci_data
+          docker run -d --name cd-ci -p 3000:3000 -v cd_ci_data:/app/data cloud-dynasty-space-weather:ci
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3000/api/health; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+          curl -fsS http://127.0.0.1:3000/api/space-weather | head -c 300
+          curl -fsS http://127.0.0.1:3000/api/history?limit=5
+          curl -fsS http://127.0.0.1:3000/api/package/manifest | head -c 300
+
+      - name: Verify graceful SIGTERM shutdown & cleanup
+        if: always()
+        run: |
+          docker stop -t 10 cd-ci
+          EXIT_CODE=$(docker inspect -f '{{.State.ExitCode}}' cd-ci)
+          echo "Container ExitCode=$EXIT_CODE"
+          docker rm -f cd-ci
+          docker volume rm -f cd_ci_data
+          test "$EXIT_CODE" = "0"

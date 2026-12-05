@@ -1,0 +1,23 @@
+{
+  "attribution": "NASA CCMC Space Weather Database Of Notifications, Knowledge, Information (DONKI)",
+  "license_note": "Public NASA Open Science reference records preserved with original timestamps.",
+  "events": [
+    {
+      "id": "2024-05-14T16:46:00-FLR-001",
+      "category": "FLR",
+      "classType": "X8.7",
+      "activeRegionNum": 13664,
+      "beginTime": "2024-05-14T16:46:00Z",
+      "peakTime": "2024-05-14T16:51:00Z",
+      "sourceLocation": "S18W89"
+    },
+    {
+      "id": "2024-05-10T06:54:00-CME-001",
+      "category": "CME",
+      "speedKms": 1450,
+      "type": "Halo",
+      "beginTime": "2024-05-10T06:54:00Z",
+      "sourceLocation": "S18W17"
+    }
+  ]
+}
