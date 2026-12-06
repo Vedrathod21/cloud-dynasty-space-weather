@@ -1,9 +1,8 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-RUN npm install -g bun@1.2 --no-audit --no-fund
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+COPY package.json ./
+RUN npm install --no-audit --no-fund
 
 COPY . .
 RUN mkdir -p /app/public/downloads \
