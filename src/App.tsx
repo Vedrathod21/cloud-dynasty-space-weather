@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Bell, BellRing, Download, RefreshCw, WifiOff } from 'lucide-react';
+import { ArrowUpRight, Bell, BellRing, RefreshCw, WifiOff } from 'lucide-react';
 import { SUN_EARTH_DIAGRAM_SVG } from './data/brandAssets';
 import { ObservatoryCharts } from './components/ObservatoryCharts';
 import { DatasetHealthPanel } from './components/DatasetHealthPanel';
@@ -349,12 +349,11 @@ export default function App() {
 
           <div className="flex items-center shrink-0">
             <a
-              href="/api/package/download"
-              download="cloud-dynasty-space-weather-package.zip"
+              href="#briefing"
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-[10px] cd-btn-metallic text-[#F4F3EF] whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5 text-[#C8A96B]" />
-              Download ZIP
+              AI Briefing
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#C8A96B]" />
             </a>
           </div>
         </div>
@@ -747,8 +746,8 @@ export default function App() {
             <a href="#light-realm" className="hover:text-[#F4F3EF] transition-colors">
               Light Realm
             </a>
-            <a href="/api/package/download" download className="text-[#C8A96B] hover:underline">
-              Download Final ZIP
+            <a href="#deliverables" className="hover:text-[#F4F3EF] transition-colors">
+              Architecture
             </a>
           </div>
         </div>

@@ -1,9 +1,9 @@
 {
   "filename": "cloud-dynasty-space-weather-package.zip",
   "downloadUrl": "/api/package/download",
-  "generatedAtUtc": "2026-12-09T16:28:58.315Z",
+  "generatedAtUtc": "2026-12-09T16:52:24.845Z",
   "totalFiles": 95,
-  "totalSizeBytes": 251627,
+  "totalSizeBytes": 251614,
   "items": [
     {
       "path": "package.json",
@@ -201,7 +201,7 @@
       "path": "server/geminiExplainer.ts",
       "category": "Backend (Node/TS)",
       "description": "Multi-model Gemini + OpenAI-free router with cache, cooldowns & verified fallback",
-      "sizeBytes": 32993
+      "sizeBytes": 33400
     },
     {
       "path": "server/logicDesignEngine.ts",
@@ -261,7 +261,7 @@
       "path": "src/App.tsx",
       "category": "Frontend (React/TS)",
       "description": "Main Cloud Dynasty Observatory SPA integrating all 7 pillars & auto-refresh controls",
-      "sizeBytes": 33410
+      "sizeBytes": 33311
     },
     {
       "path": "src/index.css",
@@ -321,7 +321,7 @@
       "path": "src/components/DeliverablesHub.tsx",
       "category": "Frontend (React/TS)",
       "description": "ZIP manifest inspector, 12-team directory & design showcase",
-      "sizeBytes": 15483
+      "sizeBytes": 14974
     },
     {
       "path": "backend-fastapi/main.py",
@@ -351,7 +351,7 @@
       "path": "backend-fastapi/gemini_explainer.py",
       "category": "Backend (FastAPI)",
       "description": "Python google-genai & OpenAI-free multi-model router + verified fallback",
-      "sizeBytes": 23465
+      "sizeBytes": 23601
     },
     {
       "path": "backend-fastapi/logic_design_engine.py",

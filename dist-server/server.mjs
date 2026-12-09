@@ -1308,7 +1308,13 @@ var OPENAI_FREE_PROVIDERS = [
     label: "Groq Free LPU",
     endpoint: "https://api.groq.com/openai/v1/chat/completions",
     envKey: "GROQ_API_KEY",
-    models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+    models: [
+      "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant",
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b",
+      "qwen/qwen3.8-27b"
+    ]
   },
   {
     id: "cerebras",
@@ -1463,7 +1469,8 @@ function resolveConfiguredOpenAiTargets(env = process.env) {
   return targets;
 }
 function extractJsonObjectText(raw) {
-  const trimmed = raw.trim();
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  const trimmed = withoutThink.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
   const firstBrace = candidate.indexOf("{");
@@ -1615,7 +1622,7 @@ async function callOpenAiCompatibleJson(params) {
         { role: "system", content: SYSTEM_INSTRUCTION },
         {
           role: "user",
-          content: params.prompt + "\nReturn ONLY valid JSON with keys: eventTitle, plainLanguageSummary, scientificMechanism, observedVsForecast, technologyImpacts { hfRadio, gpsGnss, satelliteOps, powerGrid }, uncertaintyAndLimits, sourcesCited."
+          content: params.prompt + '\nReturn ONLY valid JSON with keys: eventTitle (string), plainLanguageSummary (string), scientificMechanism (string), observedVsForecast (string), technologyImpacts { hfRadio, gpsGnss, satelliteOps, powerGrid } where EACH technologyImpacts entry is an object { "statusLevel": "Minimal" | "Low" | "Moderate" | "Elevated" | "High", "explanation": string, "operationalNote": string }, uncertaintyAndLimits (string), sourcesCited (string[]).'
         }
       ],
       temperature: 0.2

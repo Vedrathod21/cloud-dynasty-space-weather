@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, FileArchive, Layers, Users } from 'lucide-react';
+import { Check, Copy, FileArchive, Layers, Users } from 'lucide-react';
 import {
   CLOUD_DYNASTY_JSON_TOKENS,
   EMBLEM_SVG,
@@ -26,7 +26,7 @@ function formatBytes(bytes: number): string {
 }
 
 export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, manifestError }) => {
-  const [activeTab, setActiveTab] = useState<'package' | 'teams' | 'brand'>('package');
+  const [activeTab, setActiveTab] = useState<'teams' | 'brand' | 'package'>('teams');
   const [manifestCategory, setManifestCategory] = useState<string>('All');
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,24 +85,12 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
               id="deliverables-heading"
               className="font-cd-heading text-3xl md:text-4xl font-semibold text-[#F4F3EF] cd-headline-balance"
             >
-              13-Team Architecture, Design System &amp; Reproducible ZIP Package
+              13-Team Architecture &amp; Design System
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1 p-1 rounded-[10px] bg-[#080F1D] border border-[#252F3D]">
-              <button
-                type="button"
-                onClick={() => setActiveTab('package')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[7px] whitespace-nowrap transition-colors ${
-                  activeTab === 'package'
-                    ? 'bg-[#101827] text-[#F4F3EF] border border-[#C8A96B]/50'
-                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
-                }`}
-              >
-                <FileArchive className="w-3.5 h-3.5" />
-                ZIP Manifest
-              </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('teams')}
@@ -127,16 +115,19 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
                 <Layers className="w-3.5 h-3.5" />
                 Design Assets
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('package')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[7px] whitespace-nowrap transition-colors ${
+                  activeTab === 'package'
+                    ? 'bg-[#101827] text-[#F4F3EF] border border-[#C8A96B]/50'
+                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                }`}
+              >
+                <FileArchive className="w-3.5 h-3.5" />
+                Project Files
+              </button>
             </div>
-
-            <a
-              href="/api/package/download"
-              download="cloud-dynasty-space-weather-package.zip"
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-[10px] cd-btn-metallic text-[#F4F3EF] whitespace-nowrap shrink-0"
-            >
-              <Download className="w-4 h-4 text-[#C8A96B]" />
-              Download ZIP ({manifest ? formatBytes(manifest.totalSizeBytes) : 'Archive'})
-            </a>
           </div>
         </div>
 
