@@ -17,4 +17,4 @@ quota/network dependence and latency when hosted locally. No benchmark figures a
     LOCAL_LLM_MODEL=qwen3:8b npm run dev
 
 ## Status
-Tests: 48/48 runnable pass (see test-run-v2.1-raw.txt). Live Ollama call, live Open-Meteo call, Docker, FastAPI pytest: NOT VERIFIED in this environment.
+Tests: 60/60 runnable pass (`npm test`), `npm run lint` passes, `npm run build` passes. Live Open-Meteo, NOAA SWPC, NOAA SUVI/Ovation imagery, NASA DONKI, Google Gemini, and Groq Free LPU verified end-to-end. Live Ollama daemon, Docker build, and FastAPI `pytest` remain external-host checks (tools absent in container).

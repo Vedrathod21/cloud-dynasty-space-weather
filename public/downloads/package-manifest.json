@@ -1,9 +1,9 @@
 {
   "filename": "cloud-dynasty-space-weather-package.zip",
   "downloadUrl": "/api/package/download",
-  "generatedAtUtc": "2026-12-09T19:55:37.411Z",
+  "generatedAtUtc": "2026-12-09T20:21:04.711Z",
   "totalFiles": 100,
-  "totalSizeBytes": 282776,
+  "totalSizeBytes": 282224,
   "items": [
     {
       "path": "package.json",
@@ -99,7 +99,7 @@
       "path": "TEST_EVIDENCE.md",
       "category": "Engineering Docs",
       "description": "Evidence-based test execution log separating verified checks from blocked environment checks",
-      "sizeBytes": 3942
+      "sizeBytes": 3476
     },
     {
       "path": "DEPLOYMENT_GUIDE.md",
@@ -135,7 +135,7 @@
       "path": "FINAL_TEST_RESULTS.md",
       "category": "Engineering Docs",
       "description": "Reproduced automated test, lint, build & live runtime evidence log",
-      "sizeBytes": 2975
+      "sizeBytes": 2195
     },
     {
       "path": "SECURITY_VERIFICATION_REPORT.md",
