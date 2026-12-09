@@ -4,6 +4,8 @@ import { SUN_EARTH_DIAGRAM_SVG } from './data/brandAssets';
 import { AuroraParticleField } from './components/AuroraParticleField';
 import { InteractiveSunEarthExplorer } from './components/InteractiveSunEarthExplorer';
 import { LiveSkyWeatherPanel } from './components/LiveSkyWeatherPanel';
+import { SolarVisualObservatory } from './components/SolarVisualObservatory';
+import { VisitorGuideDeck } from './components/VisitorGuideDeck';
 import { ObservatoryCharts } from './components/ObservatoryCharts';
 import { DatasetHealthPanel } from './components/DatasetHealthPanel';
 import { EventTimeline } from './components/EventTimeline';
@@ -37,16 +39,62 @@ export default function App() {
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
-  const [pollIntervalMs, setPollIntervalMs] = useState<number>(300_000); // Default 5m
+  const savedPrefs = useMemo(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('cd_workspace_prefs_v1') : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          pollIntervalMs:
+            parsed.pollIntervalMs === 0 ||
+            parsed.pollIntervalMs === 60_000 ||
+            parsed.pollIntervalMs === 300_000 ||
+            parsed.pollIntervalMs === 900_000
+              ? Number(parsed.pollIntervalMs)
+              : 300_000,
+          useLocalTime: Boolean(parsed.useLocalTime),
+          audienceLevel:
+            parsed.audienceLevel === 'intermediate' || parsed.audienceLevel === 'advanced'
+              ? (parsed.audienceLevel as 'intermediate' | 'advanced')
+              : ('beginner' as const),
+          providerPreference:
+            parsed.providerPreference === 'gemini' || parsed.providerPreference === 'openai-free'
+              ? (parsed.providerPreference as AiProviderPreference)
+              : ('auto' as const),
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {
+      pollIntervalMs: 300_000,
+      useLocalTime: false,
+      audienceLevel: 'beginner' as const,
+      providerPreference: 'auto' as const,
+    };
+  }, []);
 
-  const [useLocalTime, setUseLocalTime] = useState(false);
+  const [pollIntervalMs, setPollIntervalMs] = useState<number>(savedPrefs.pollIntervalMs);
+
+  const [useLocalTime, setUseLocalTime] = useState<boolean>(savedPrefs.useLocalTime);
   const [selectedEvent, setSelectedEvent] = useState<SolarEvent | null>(null);
 
-  const [audienceLevel, setAudienceLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('beginner');
-  const [providerPreference, setProviderPreference] = useState<AiProviderPreference>('auto');
+  const [audienceLevel, setAudienceLevel] = useState<'beginner' | 'intermediate' | 'advanced'>(savedPrefs.audienceLevel);
+  const [providerPreference, setProviderPreference] = useState<AiProviderPreference>(savedPrefs.providerPreference);
   const [explanation, setExplanation] = useState<ExplanationResponse | null>(null);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
   const [explanationError, setExplanationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'cd_workspace_prefs_v1',
+        JSON.stringify({ pollIntervalMs, useLocalTime, audienceLevel, providerPreference })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [pollIntervalMs, useLocalTime, audienceLevel, providerPreference]);
 
   const [manifest, setManifest] = useState<PackageManifest | null>(null);
   const [manifestError, setManifestError] = useState<string | null>(null);
@@ -209,13 +257,20 @@ export default function App() {
         snapshotRef.current = snap;
         setSnapshot(snap);
         const leadEvent = snap.events[0] ?? null;
-        setSelectedEvent((prev) => prev ?? leadEvent);
+        setSelectedEvent((prev) => {
+          if (!prev) return leadEvent;
+          const refreshedMatch = snap.events.find((e) => e.id === prev.id);
+          if (refreshedMatch) return refreshedMatch;
+          if (prev.isFallback && leadEvent && !leadEvent.isFallback) return leadEvent;
+          return prev;
+        });
 
         if (!hasAutoExplainedRef.current) {
           hasAutoExplainedRef.current = true;
           requestExplanation({
             eventId: leadEvent?.id,
             audienceLevel,
+            providerPreference,
           });
         }
       } catch (err: unknown) {
@@ -687,8 +742,20 @@ export default function App() {
           )}
 
           {telemetryError && (
-            <div role="alert" className="mt-4 rounded-[12px] border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200">
-              {telemetryError}
+            <div
+              role="alert"
+              className="mt-4 rounded-[12px] border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200 flex flex-wrap items-center justify-between gap-3"
+            >
+              <span>{telemetryError}</span>
+              <button
+                type="button"
+                onClick={() => fetchTelemetry(true)}
+                disabled={isRefreshing || isOffline}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[8px] border border-rose-400/50 bg-rose-900/40 text-rose-100 hover:bg-rose-800/50 transition-colors whitespace-nowrap disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                Retry Feeds
+              </button>
             </div>
           )}
 
@@ -697,6 +764,16 @@ export default function App() {
               Live upstream space-weather feeds are currently unreachable. Historical reference items are explicitly marked <strong className="text-[#C8A96B]">SAMPLE</strong> and unavailable sensors are marked <strong className="text-[#C8A96B]">UNAVAILABLE</strong>.
             </div>
           )}
+
+          {/* Visitor Deterministic Brief, Role Lenses & Real Observation Exports */}
+          <VisitorGuideDeck
+            snapshot={snapshot}
+            onJumpToSection={(sectionId) => {
+              const el = document.getElementById(sectionId);
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }}
+            onSelectAudienceDepth={setAudienceLevel}
+          />
 
           {/* Full-Width 4-Column NOAA Scale & L1 Solar Wind KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
@@ -772,6 +849,9 @@ export default function App() {
             onExploreAuroraCuriosity={handleCuriosityPrompt}
           />
 
+          {/* Live NOAA GOES SUVI Solar Disk & Ovation Aurora Visual Observatory */}
+          <SolarVisualObservatory onAskCuriosity={handleCuriosityPrompt} />
+
           {/* Dataset-Level Provenance & Health Table */}
           {snapshot && (
             <DatasetHealthPanel
@@ -781,11 +861,12 @@ export default function App() {
             />
           )}
 
-          {/* 02 · Telemetry Charts (Solar Wind, Kp, GOES X-Ray & Protons) */}
+          {/* 02 · Telemetry Charts (Solar Wind, Kp, Forecast & Event Comparison) */}
           {snapshot && (
             <ObservatoryCharts
               solarWindSeries={snapshot.solarWindSeries}
               kpSeries={snapshot.kpSeries}
+              kpForecastSeries={snapshot.kpForecastSeries}
               goesXraySeries={snapshot.goesXraySeries}
               goesProtonSeries={snapshot.goesProtonSeries}
               analytics={snapshot.analytics}

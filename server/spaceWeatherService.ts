@@ -20,6 +20,7 @@ import {
 import { getHistorySummary, persistObservedSnapshot, pruneHistoryRetention } from './historyStore.js';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const SWR_MAX_AGE_MS = 15 * 60 * 1000;
 const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 
 let cachedSnapshot: SpaceWeatherSnapshot | null = null;
@@ -100,10 +101,14 @@ function finiteOrNull(v: unknown): number | null {
   return Number.isFinite(n) && n > -9990 ? n : null;
 }
 
-/** RTSW files carry one row per spacecraft per minute; order differs between sources, so sort explicitly. */
+/** RTSW files carry one row per spacecraft per minute; pre-parse timestamp once per row for O(N) extraction. */
 function newestFirst<T extends Record<string, any>>(rows: T[]): T[] {
-  const t = (r: T) => Date.parse(normalizeUtcIso(String(r?.time_tag ?? '')) ?? '') || 0;
-  return rows.slice().sort((a, b) => t(b) - t(a));
+  const keyed = rows.map((row) => ({
+    row,
+    ts: Date.parse(normalizeUtcIso(String(row?.time_tag ?? '')) ?? '') || 0,
+  }));
+  keyed.sort((a, b) => b.ts - a.ts);
+  return keyed.map((k) => k.row);
 }
 
 function freshnessSecondsFrom(observedAtUtc: string | null, nowIso: string): number | null {
@@ -314,10 +319,32 @@ function buildUnavailableDataset(
 }
 
 export async function getSpaceWeatherSnapshot(forceRefresh = false): Promise<SpaceWeatherSnapshot> {
-  if (!forceRefresh && cachedSnapshot && Date.now() - cachedAtMs < CACHE_TTL_MS) {
+  const ageMs = cachedSnapshot ? Date.now() - cachedAtMs : Number.POSITIVE_INFINITY;
+
+  if (!forceRefresh && cachedSnapshot && ageMs < CACHE_TTL_MS) {
     return {
       ...cachedSnapshot,
       dataFreshnessStatus: cachedSnapshot.dataFreshnessStatus === 'fallback' ? 'fallback' : 'cached',
+    };
+  }
+
+  // Stale-While-Revalidate: return warm non-fallback snapshot immediately and refresh in background
+  if (
+    !forceRefresh &&
+    cachedSnapshot &&
+    cachedSnapshot.dataFreshnessStatus !== 'fallback' &&
+    ageMs < SWR_MAX_AGE_MS
+  ) {
+    if (!inFlightSnapshotPromise) {
+      inFlightSnapshotPromise = fetchAndBuildSnapshot()
+        .catch(() => cachedSnapshot as SpaceWeatherSnapshot)
+        .finally(() => {
+          inFlightSnapshotPromise = null;
+        });
+    }
+    return {
+      ...cachedSnapshot,
+      dataFreshnessStatus: 'cached',
     };
   }
 
@@ -340,6 +367,7 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
   const [
     scalesRes,
     kpRes,
+    kpForecastRes,
     plasmaRes,
     magRes,
     xrayRes,
@@ -351,6 +379,7 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
   ] = await Promise.allSettled([
     fetchJsonWithRetry<Record<string, any>>('https://services.swpc.noaa.gov/products/noaa-scales.json'),
     fetchJsonWithRetry<Array<Record<string, any> | string[]>>('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'),
+    fetchJsonWithRetry<Array<Record<string, any>>>('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', 3500, 0),
     fetchJsonWithRetry<Array<Record<string, any>>>('https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json'),
     fetchJsonWithRetry<Array<Record<string, any>>>('https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json'),
     fetchJsonWithRetry<Array<Record<string, any>>>('https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json'),
@@ -531,6 +560,32 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
         recordCount: kpSeries.length,
       };
     }
+  }
+
+  // 2b. NOAA Official 3-Day Kp Forecast (strictly labeled FORECAST)
+  let kpForecastSeries: KpIndexSample[] = [];
+  if (kpForecastRes.status === 'fulfilled' && Array.isArray(kpForecastRes.value.data)) {
+    const parsedForecast: KpIndexSample[] = [];
+    for (const row of kpForecastRes.value.data) {
+      if (!row || typeof row !== 'object') continue;
+      const obsFlag = String((row as Record<string, unknown>).observed ?? '').toLowerCase();
+      if (obsFlag !== 'predicted') continue;
+      const iso = normalizeUtcIso(String((row as Record<string, unknown>).time_tag ?? ''));
+      const kpNum = parseFloat(String((row as Record<string, unknown>).kp ?? ''));
+      if (!iso || Number.isNaN(kpNum) || kpNum < 0 || kpNum > 9) continue;
+      const g = kpToGScale(kpNum);
+      parsedForecast.push({
+        timestampUtc: iso,
+        kpValue: Number(kpNum.toFixed(2)),
+        status: 'Forecast',
+        provenance: 'FORECAST',
+        gScale: g.label.split(' ')[0],
+        source: 'NOAA SWPC 3-Day Forecast',
+      });
+    }
+    kpForecastSeries = parsedForecast
+      .sort((a, b) => Date.parse(a.timestampUtc) - Date.parse(b.timestampUtc))
+      .slice(0, 24);
   }
 
   // 3. NOAA Real-Time Solar Wind (RTSW) Plasma & IMF
@@ -953,6 +1008,7 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
     latestSolarWind: solarWindSeries.length > 0 ? solarWindSeries[solarWindSeries.length - 1] : null,
     solarWindSeries,
     kpSeries,
+    kpForecastSeries,
     latestGoesXray: goesXraySeries.length > 0 ? goesXraySeries[goesXraySeries.length - 1] : null,
     goesXraySeries,
     latestGoesProton: goesProtonSeries.length > 0 ? goesProtonSeries[goesProtonSeries.length - 1] : null,

@@ -99,6 +99,7 @@ interface CachedMeteoReading {
 const CLOUD_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CLOUD_CACHE_ENTRIES = 128;
 const cloudCoverCache = new Map<string, { expiresAtMs: number; value: CachedMeteoReading }>();
+const inFlightMeteo = new Map<string, Promise<CachedMeteoReading>>();
 
 async function fetchOpenMeteoCurrent(
   lat: number,
@@ -114,6 +115,10 @@ async function fetchOpenMeteoCurrent(
     if (cached && cached.expiresAtMs > Date.now()) {
       return cached.value;
     }
+    const pending = inFlightMeteo.get(cacheKey);
+    if (pending) {
+      return pending;
+    }
   }
 
   const unavailable: CachedMeteoReading = {
@@ -127,39 +132,55 @@ async function fetchOpenMeteoCurrent(
     },
   };
 
-  const url = `${baseUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=cloud_cover,temperature_2m,wind_speed_10m,relative_humidity_2m,is_day,weather_code&timezone=UTC`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
-    if (!res.ok) return unavailable;
-    const body: any = await res.json();
-    const cur = body?.current;
-    const v = cur?.cloud_cover;
-    const pct = typeof v === 'number' && v >= 0 && v <= 100 ? v : null;
-    const reading: CachedMeteoReading = {
-      cloudCoverPct: pct,
-      weather: {
-        temperatureC: typeof cur?.temperature_2m === 'number' && Number.isFinite(cur.temperature_2m) ? cur.temperature_2m : null,
-        windSpeedKmh: typeof cur?.wind_speed_10m === 'number' && Number.isFinite(cur.wind_speed_10m) ? cur.wind_speed_10m : null,
-        humidityPct: typeof cur?.relative_humidity_2m === 'number' && Number.isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : null,
-        isDay: typeof cur?.is_day === 'number' ? cur.is_day === 1 : null,
-        weatherSummary: describeWmoWeatherCode(cur?.weather_code),
-      },
-    };
-    if (useCache && pct !== null) {
-      if (cloudCoverCache.size >= MAX_CLOUD_CACHE_ENTRIES) {
-        const oldestKey = cloudCoverCache.keys().next().value;
-        if (oldestKey) cloudCoverCache.delete(oldestKey);
+  const runFetch = async (): Promise<CachedMeteoReading> => {
+    const url = `${baseUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=cloud_cover,temperature_2m,wind_speed_10m,relative_humidity_2m,is_day,weather_code&timezone=UTC`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) return unavailable;
+      const body: any = await res.json();
+      const cur = body?.current;
+      const v = cur?.cloud_cover;
+      const pct = typeof v === 'number' && v >= 0 && v <= 100 ? v : null;
+      const reading: CachedMeteoReading = {
+        cloudCoverPct: pct,
+        weather: {
+          temperatureC: typeof cur?.temperature_2m === 'number' && Number.isFinite(cur.temperature_2m) ? cur.temperature_2m : null,
+          windSpeedKmh: typeof cur?.wind_speed_10m === 'number' && Number.isFinite(cur.wind_speed_10m) ? cur.wind_speed_10m : null,
+          humidityPct: typeof cur?.relative_humidity_2m === 'number' && Number.isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : null,
+          isDay: typeof cur?.is_day === 'number' ? cur.is_day === 1 : null,
+          weatherSummary: describeWmoWeatherCode(cur?.weather_code),
+        },
+      };
+      if (useCache && (pct !== null || reading.weather.temperatureC !== null)) {
+        const now = Date.now();
+        for (const [k, entry] of cloudCoverCache) {
+          if (entry.expiresAtMs <= now) cloudCoverCache.delete(k);
+        }
+        if (cloudCoverCache.size >= MAX_CLOUD_CACHE_ENTRIES) {
+          const oldestKey = cloudCoverCache.keys().next().value;
+          if (oldestKey) cloudCoverCache.delete(oldestKey);
+        }
+        cloudCoverCache.set(cacheKey, { expiresAtMs: now + CLOUD_CACHE_TTL_MS, value: reading });
       }
-      cloudCoverCache.set(cacheKey, { expiresAtMs: Date.now() + CLOUD_CACHE_TTL_MS, value: reading });
+      return reading;
+    } catch {
+      return unavailable;
+    } finally {
+      clearTimeout(timer);
     }
-    return reading;
-  } catch {
-    return unavailable;
-  } finally {
-    clearTimeout(timer);
+  };
+
+  if (!useCache) {
+    return runFetch();
   }
+
+  const promise = runFetch().finally(() => {
+    inFlightMeteo.delete(cacheKey);
+  });
+  inFlightMeteo.set(cacheKey, promise);
+  return promise;
 }
 
 export async function fetchCloudCoverPct(lat: number, lon: number, fetchImpl: typeof fetch = fetch, baseUrl = OPEN_METEO_URL, timeoutMs = 8000): Promise<number | null> {

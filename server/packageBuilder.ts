@@ -88,6 +88,11 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'src/components/AiExplainerPanel.tsx', category: 'Frontend (React/TS)', description: 'Responsible AI briefing & 4-domain technology impact matrix' },
   { relPath: 'src/components/LightRealmEducation.tsx', category: 'Frontend (React/TS)', description: 'Eternal Ivory contrast classroom simulator, glossary & quiz' },
   { relPath: 'src/components/DeliverablesHub.tsx', category: 'Frontend (React/TS)', description: 'ZIP manifest inspector, 12-team directory & design showcase' },
+  { relPath: 'src/components/AuroraParticleField.tsx', category: 'Frontend (React/TS)', description: 'Compositor-friendly aurora glow & animated solar particle backdrop' },
+  { relPath: 'src/components/InteractiveSunEarthExplorer.tsx', category: 'Frontend (React/TS)', description: 'Interactive 5-node Sun-to-Earth propagation physics explorer' },
+  { relPath: 'src/components/LiveSkyWeatherPanel.tsx', category: 'Frontend (React/TS)', description: 'Live Open-Meteo surface weather & NOAA Kp aurora visibility evaluator' },
+  { relPath: 'src/components/SolarVisualObservatory.tsx', category: 'Frontend (React/TS)', description: 'Live NOAA GOES SUVI EUV solar disk & Ovation auroral oval imagery viewer' },
+  { relPath: 'src/components/VisitorGuideDeck.tsx', category: 'Frontend (React/TS)', description: 'Visitor persona brief, plain-language summary & verified telemetry export hub' },
 
   // Python FastAPI Implementation
   { relPath: 'backend-fastapi/main.py', category: 'Backend (FastAPI)', description: 'Functional Python FastAPI service with /api/health, /api/space-weather, /api/explain' },

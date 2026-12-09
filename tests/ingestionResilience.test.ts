@@ -39,6 +39,13 @@ test('Ingestion resilience: live 6-feed normalization populates OBSERVED provena
     if (url.includes('noaa-planetary-k-index.json')) {
       return jsonResponse([{ time_tag: recentIso, kp_index: 5.33 }]);
     }
+    if (url.includes('noaa-planetary-k-index-forecast.json')) {
+      const futureIso = new Date(now.getTime() + 3 * 3600_000).toISOString();
+      return jsonResponse([
+        { time_tag: recentIso, kp: 5.33, observed: 'observed' },
+        { time_tag: futureIso, kp: 4.67, observed: 'predicted' },
+      ]);
+    }
     if (url.includes('rtsw_wind_1m.json')) {
       return jsonResponse([{ time_tag: recentIso, proton_speed: 590, proton_density: 6.4, active: true, source: 'DSCOVR' }]);
     }
@@ -78,6 +85,9 @@ test('Ingestion resilience: live 6-feed normalization populates OBSERVED provena
     assert.equal(ds.provenance, 'OBSERVED', `${ds.dataset} must be OBSERVED`);
     assert.ok(ds.sourceUrl.startsWith('https://'), `${ds.dataset} must carry clickable sourceUrl`);
   }
+  assert.equal(snap.kpForecastSeries?.length, 1);
+  assert.equal(snap.kpForecastSeries?.[0]?.provenance, 'FORECAST');
+  assert.equal(snap.kpForecastSeries?.[0]?.kpValue, 4.67);
 });
 
 test('Ingestion resilience: HTTP 429 does NOT retry-amplify while HTTP 503 retries and malformed/missing feeds degrade honestly', async () => {
@@ -178,7 +188,7 @@ test('Ingestion resilience: concurrent callers coalesce into a single upstream f
     getSpaceWeatherSnapshot(false),
   ]);
 
-  assert.equal(fetchCalls, 10, '4 concurrent cold callers must trigger exactly 1 batch of 10 upstream feeds');
+  assert.equal(fetchCalls, 11, '4 concurrent cold callers must trigger exactly 1 batch of 11 upstream feeds');
   assert.equal(results[0].fetchedAtUtc, results[3].fetchedAtUtc);
 });
 

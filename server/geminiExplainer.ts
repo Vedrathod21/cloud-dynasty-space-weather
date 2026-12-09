@@ -158,7 +158,11 @@ function isTargetCoolingDown(key: string): boolean {
 }
 
 function setTargetCooldown(key: string, ms: number): void {
-  cooldownUntilMs.set(key, Date.now() + ms);
+  const now = Date.now();
+  for (const [k, until] of cooldownUntilMs) {
+    if (now >= until) cooldownUntilMs.delete(k);
+  }
+  cooldownUntilMs.set(key, now + ms);
 }
 
 export function resolveConfiguredGeminiModel(): { model: string; valid: boolean; reason?: string } {
@@ -305,6 +309,15 @@ export function buildVerifiedFallback(
     }
   }
 
+  const forecastSeries = snapshot.kpForecastSeries ?? [];
+  const peakForecast =
+    forecastSeries.length > 0
+      ? forecastSeries.reduce((best, item) => (item.kpValue > best.kpValue ? item : best), forecastSeries[0])
+      : null;
+  const forecastLine = peakForecast
+    ? ` Official NOAA 3-Day Forecast (${peakForecast.provenance}): peak Kp ${peakForecast.kpValue.toFixed(1)} (${peakForecast.gScale}) near ${peakForecast.timestampUtc}.`
+    : '';
+
   return {
     mode: 'verified-fallback',
     provider: 'NOAA/NASA Knowledge Base',
@@ -332,8 +345,8 @@ export function buildVerifiedFallback(
           event.measuredSpeedKms ? ` with measured speed ${event.measuredSpeedKms} km/s` : ''
         }${event.kpIndex !== undefined ? ` and Kp ${event.kpIndex.toFixed(1)}` : ''}. Official Scale Context: ${
           event.severityScale
-        }. Current Telemetry: ${windLine} ${xrayLine} ${protonLine}`
-      : `Telemetry Snapshot: ${windLine} ${xrayLine} ${protonLine} Official NOAA Scales: R${snapshot.scales.r.level}, S${snapshot.scales.s.level}, G${snapshot.scales.g.level}.`,
+        }. Current Telemetry: ${windLine} ${xrayLine} ${protonLine}${forecastLine}`
+      : `Telemetry Snapshot: ${windLine} ${xrayLine} ${protonLine} Official NOAA Scales: R${snapshot.scales.r.level}, S${snapshot.scales.s.level}, G${snapshot.scales.g.level}.${forecastLine}`,
     technologyImpacts: {
       hfRadio: {
         statusLevel: isFlare && rank >= 1 ? impactLevel : snapshot.scales.r.level >= 1 ? 'Low' : 'Minimal',
@@ -444,6 +457,22 @@ function buildCompactContext(
           provenance: snapshot.latestGoesProton.provenance,
         }
       : null,
+    kpForecast:
+      snapshot.kpForecastSeries && snapshot.kpForecastSeries.length > 0
+        ? (() => {
+            const peak = snapshot.kpForecastSeries.reduce(
+              (best, item) => (item.kpValue > best.kpValue ? item : best),
+              snapshot.kpForecastSeries[0]
+            );
+            return {
+              windowCount: snapshot.kpForecastSeries.length,
+              peakKp: peak.kpValue,
+              peakGScale: peak.gScale,
+              peakUtc: peak.timestampUtc,
+              provenance: peak.provenance,
+            };
+          })()
+        : null,
     datasets: Object.fromEntries(
       Object.entries(snapshot.datasets).map(([k, v]) => [k, `${v.provenance}:${v.dataStatus}`])
     ),

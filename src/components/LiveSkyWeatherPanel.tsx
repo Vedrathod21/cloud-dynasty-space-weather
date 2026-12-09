@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Cloud, Compass, Crosshair, Droplets, Eye, MapPin, RefreshCw, Sun, Thermometer, Wind } from 'lucide-react';
 import type { AuroraConditionsResponse } from '../types/spaceWeather';
 
@@ -61,26 +61,44 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [geoPending, setGeoPending] = useState<boolean>(false);
 
+  const abortRef = useRef<AbortController | null>(null);
+
   const loadConditions = useCallback(async (lat: number, lon: number, label: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError(null);
     setActiveLabel(label);
     try {
-      const res = await fetch(`/api/aurora?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+      const res = await fetch(`/api/aurora?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, {
+        signal: controller.signal,
+      });
       const body = await res.json();
       if (!res.ok) {
         throw new Error(body?.error || 'Unable to fetch live sky & aurora conditions.');
       }
-      setData(body as AuroraConditionsResponse);
+      if (!controller.signal.aborted) {
+        setData(body as AuroraConditionsResponse);
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to reach live weather/aurora service.');
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (!controller.signal.aborted) {
+        setError(err instanceof Error ? err.message : 'Unable to reach live weather/aurora service.');
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     loadConditions(coords.lat, coords.lon, activeLabel);
+    return () => {
+      abortRef.current?.abort();
+    };
     // Initial fetch on mount for default station
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -236,8 +254,18 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-[10px] border border-rose-500/40 bg-rose-950/30 p-3.5 text-xs text-rose-200">
-          {error}
+        <div
+          role="alert"
+          className="mt-4 rounded-[10px] border border-rose-500/40 bg-rose-950/30 p-3.5 text-xs text-rose-200 flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => loadConditions(coords.lat, coords.lon, activeLabel)}
+            className="px-3 py-1 rounded-[7px] border border-rose-400/50 bg-rose-900/40 text-rose-100 hover:bg-rose-800/50 transition-colors whitespace-nowrap"
+          >
+            Retry Weather Check
+          </button>
         </div>
       )}
 

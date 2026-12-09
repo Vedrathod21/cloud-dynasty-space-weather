@@ -144,6 +144,7 @@ export interface SpaceWeatherSnapshot {
   latestSolarWind: SolarWindSample | null;
   solarWindSeries: SolarWindSample[];
   kpSeries: KpIndexSample[];
+  kpForecastSeries?: KpIndexSample[];
   latestGoesXray: GoesXraySample | null;
   goesXraySeries: GoesXraySample[];
   latestGoesProton: GoesProtonSample | null;

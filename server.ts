@@ -107,11 +107,11 @@ export async function createApp() {
   // Initialize SQLite history store
   initHistoryStore();
 
-  // Warm/load the Cloud Dynasty deliverable ZIP archive
-  try {
-    await getDeliverablePackage();
-  } catch (err) {
-    console.error('Failed to prepare Cloud Dynasty ZIP archive:', err);
+  // Warm Cloud Dynasty package manifest asynchronously without blocking server/Vercel cold starts
+  if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
+    void getDeliverablePackage().catch((err) => {
+      console.error('Background package warm-up error:', err);
+    });
   }
 
   const explainLimiter = createRateLimiter(20, 60_000);
@@ -224,6 +224,100 @@ export async function createApp() {
   });
 
   app.use('/downloads', express.static(path.resolve(process.cwd(), 'public', 'downloads')));
+
+  const NOAA_IMAGERY_ALLOWLIST: Record<string, { url: string; contentType: string }> = {
+    'suvi-195': {
+      url: 'https://services.swpc.noaa.gov/images/animations/suvi/primary/195/latest.png',
+      contentType: 'image/png',
+    },
+    'suvi-304': {
+      url: 'https://services.swpc.noaa.gov/images/animations/suvi/primary/304/latest.png',
+      contentType: 'image/png',
+    },
+    'aurora-north': {
+      url: 'https://services.swpc.noaa.gov/images/aurora-forecast-northern-hemisphere.jpg',
+      contentType: 'image/jpeg',
+    },
+    'aurora-south': {
+      url: 'https://services.swpc.noaa.gov/images/aurora-forecast-southern-hemisphere.jpg',
+      contentType: 'image/jpeg',
+    },
+  };
+  const IMAGERY_FRESH_TTL_MS = 5 * 60 * 1000;
+  const IMAGERY_STALE_GRACE_MS = 15 * 60 * 1000;
+  const imageryCache = new Map<
+    string,
+    { expiresAtMs: number; staleUntilMs: number; contentType: string; buf: Buffer }
+  >();
+  const inFlightImagery = new Map<string, Promise<{ contentType: string; buf: Buffer }>>();
+
+  app.get('/api/noaa-imagery/:channel', async (req, res) => {
+    const channel = String(req.params.channel || '');
+    const target = NOAA_IMAGERY_ALLOWLIST[channel];
+    if (!target) {
+      return res.status(404).json({ error: 'Unknown NOAA imagery channel' });
+    }
+    const now = Date.now();
+    const cached = imageryCache.get(channel);
+    if (cached && cached.expiresAtMs > now) {
+      res.setHeader('Content-Type', cached.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('X-Imagery-Status', 'fresh-cache');
+      return res.send(cached.buf);
+    }
+
+    let pending = inFlightImagery.get(channel);
+    if (!pending) {
+      pending = (async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const upstream = await fetch(target.url, { signal: controller.signal });
+          if (!upstream.ok) {
+            throw new Error(`NOAA imagery HTTP ${upstream.status}`);
+          }
+          const rawCt = (upstream.headers.get('content-type') || target.contentType).split(';')[0].trim().toLowerCase();
+          if (!rawCt.startsWith('image/')) {
+            throw new Error(`Unexpected upstream content-type: ${rawCt}`);
+          }
+          const arrBuf = await upstream.arrayBuffer();
+          const buf = Buffer.from(arrBuf);
+          if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
+            throw new Error('Invalid imagery payload size');
+          }
+          const fetchedNow = Date.now();
+          imageryCache.set(channel, {
+            expiresAtMs: fetchedNow + IMAGERY_FRESH_TTL_MS,
+            staleUntilMs: fetchedNow + IMAGERY_FRESH_TTL_MS + IMAGERY_STALE_GRACE_MS,
+            contentType: rawCt,
+            buf,
+          });
+          return { contentType: rawCt, buf };
+        } finally {
+          clearTimeout(timer);
+        }
+      })().finally(() => {
+        inFlightImagery.delete(channel);
+      });
+      inFlightImagery.set(channel, pending);
+    }
+
+    try {
+      const fresh = await pending;
+      res.setHeader('Content-Type', fresh.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('X-Imagery-Status', 'live');
+      return res.send(fresh.buf);
+    } catch {
+      if (cached && cached.staleUntilMs > Date.now()) {
+        res.setHeader('Content-Type', cached.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('X-Imagery-Status', 'stale-grace');
+        return res.send(cached.buf);
+      }
+      return res.status(503).json({ error: 'NOAA imagery temporarily unavailable' });
+    }
+  });
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API route not found' });

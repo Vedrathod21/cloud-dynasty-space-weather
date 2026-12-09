@@ -10,6 +10,7 @@ import type {
 interface ObservatoryChartsProps {
   solarWindSeries: SolarWindSample[];
   kpSeries: KpIndexSample[];
+  kpForecastSeries?: KpIndexSample[];
   goesXraySeries: GoesXraySample[];
   goesProtonSeries: GoesProtonSample[];
   analytics: SpaceWeatherAnalytics;
@@ -27,6 +28,7 @@ function formatShortTime(iso: string, useLocalTime: boolean): string {
 export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
   solarWindSeries,
   kpSeries,
+  kpForecastSeries = [],
   goesXraySeries,
   goesProtonSeries,
   analytics,
@@ -34,6 +36,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
 }) => {
   const [hoveredWindIdx, setHoveredWindIdx] = useState<number | null>(null);
   const [hoveredKpIdx, setHoveredKpIdx] = useState<number | null>(null);
+  const [hoveredForecastIdx, setHoveredForecastIdx] = useState<number | null>(null);
   const [hoveredXrayIdx, setHoveredXrayIdx] = useState<number | null>(null);
 
   const windGeometry = useMemo(() => {
@@ -139,7 +142,31 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
       ? xrayGeometry.points[hoveredXrayIdx]
       : xrayGeometry.points[xrayGeometry.points.length - 1] ?? null;
 
+  const activeForecastKp =
+    hoveredForecastIdx !== null && kpForecastSeries[hoveredForecastIdx]
+      ? kpForecastSeries[hoveredForecastIdx]
+      : kpForecastSeries[0] ?? null;
+
+  const maxFlareCount = Math.max(1, ...analytics.flareClassCounts.map((c) => c.count));
+  const maxKpBinCount = Math.max(1, ...analytics.kpDistribution.map((b) => b.count));
+
   const latestProton = goesProtonSeries[goesProtonSeries.length - 1] ?? null;
+
+  const findNearestPointIdx = (
+    e: React.PointerEvent<SVGSVGElement>,
+    width: number,
+    padL: number,
+    plotW: number,
+    count: number
+  ): number | null => {
+    if (count <= 0) return null;
+    if (count === 1) return 0;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return null;
+    const svgX = ((e.clientX - rect.left) / rect.width) * width;
+    const ratio = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+    return Math.round(ratio * (count - 1));
+  };
 
   return (
     <section aria-labelledby="analytics-heading" className="py-16 border-t border-[#252F3D]">
@@ -190,9 +217,30 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
             <div className="relative overflow-x-auto">
               <svg
                 viewBox={`0 0 ${windGeometry.width} ${windGeometry.height}`}
-                className="w-full h-auto cursor-crosshair select-none"
+                className="w-full h-auto cursor-crosshair select-none touch-none"
                 role="img"
                 aria-label="Solar wind speed and IMF Bz time series chart"
+                onPointerDown={(e) => {
+                  const idx = findNearestPointIdx(
+                    e,
+                    windGeometry.width,
+                    windGeometry.padL,
+                    windGeometry.plotW,
+                    windGeometry.points.length
+                  );
+                  if (idx !== null) setHoveredWindIdx(idx);
+                }}
+                onPointerMove={(e) => {
+                  const idx = findNearestPointIdx(
+                    e,
+                    windGeometry.width,
+                    windGeometry.padL,
+                    windGeometry.plotW,
+                    windGeometry.points.length
+                  );
+                  if (idx !== null) setHoveredWindIdx(idx);
+                }}
+                onPointerLeave={() => setHoveredWindIdx(null)}
               >
                 {[0, 0.25, 0.5, 0.75, 1].map((t) => {
                   const y = windGeometry.padT + t * windGeometry.plotH;
@@ -287,8 +335,10 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                       width="28"
                       height={windGeometry.plotH}
                       fill="transparent"
-                      onMouseEnter={() => setHoveredWindIdx(idx)}
-                      onMouseLeave={() => setHoveredWindIdx(null)}
+                      tabIndex={0}
+                      aria-label={`Solar wind ${pt.sample.speedKms} km/s, Bz ${pt.sample.bzNt} nT at ${formatShortTime(pt.sample.timestampUtc, useLocalTime)}`}
+                      onFocus={() => setHoveredWindIdx(idx)}
+                      onClick={() => setHoveredWindIdx(idx)}
                     />
                   </g>
                 ))}
@@ -375,6 +425,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                         type="button"
                         onMouseEnter={() => setHoveredKpIdx(idx)}
                         onFocus={() => setHoveredKpIdx(idx)}
+                        onClick={() => setHoveredKpIdx(idx)}
                         onMouseLeave={() => setHoveredKpIdx(null)}
                         className="flex-1 h-full flex items-end group focus:outline-none"
                         aria-label={`Kp ${kp.kpValue} at ${formatShortTime(kp.timestampUtc, useLocalTime)}`}
@@ -459,9 +510,30 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
             <div className="relative overflow-x-auto">
               <svg
                 viewBox={`0 0 ${xrayGeometry.width} ${xrayGeometry.height}`}
-                className="w-full h-auto cursor-crosshair select-none"
+                className="w-full h-auto cursor-crosshair select-none touch-none"
                 role="img"
                 aria-label="GOES primary X-ray flux logarithmic chart"
+                onPointerDown={(e) => {
+                  const idx = findNearestPointIdx(
+                    e,
+                    xrayGeometry.width,
+                    xrayGeometry.padL,
+                    xrayGeometry.plotW,
+                    xrayGeometry.points.length
+                  );
+                  if (idx !== null) setHoveredXrayIdx(idx);
+                }}
+                onPointerMove={(e) => {
+                  const idx = findNearestPointIdx(
+                    e,
+                    xrayGeometry.width,
+                    xrayGeometry.padL,
+                    xrayGeometry.plotW,
+                    xrayGeometry.points.length
+                  );
+                  if (idx !== null) setHoveredXrayIdx(idx);
+                }}
+                onPointerLeave={() => setHoveredXrayIdx(null)}
               >
                 {/* M1 threshold line at -5 on [-9, -3] scale */}
                 {(() => {
@@ -507,8 +579,10 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                       width="24"
                       height={xrayGeometry.plotH}
                       fill="transparent"
-                      onMouseEnter={() => setHoveredXrayIdx(idx)}
-                      onMouseLeave={() => setHoveredXrayIdx(null)}
+                      tabIndex={0}
+                      aria-label={`GOES X-ray ${pt.sample.flareClass} (${pt.sample.fluxWm2.toExponential(2)} W/m²) at ${formatShortTime(pt.sample.timestampUtc, useLocalTime)}`}
+                      onFocus={() => setHoveredXrayIdx(idx)}
+                      onClick={() => setHoveredXrayIdx(idx)}
                     />
                   </g>
                 ))}
@@ -538,6 +612,153 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                 : 'Awaiting GOES proton stream'}
             </p>
           </div>
+        </div>
+
+        {/* Official NOAA 3-Day Kp Forecast (Distinct from Observed Data) */}
+        <div className="lg:col-span-6 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-semibold text-[#F4F3EF]">NOAA 3-Day Kp Forecast</h3>
+                  <span className="font-cd-mono text-[11px] text-[#38BDF8]">FORECAST</span>
+                </div>
+                <p className="text-xs text-[#929CAB] mt-0.5">
+                  Official SWPC 3-hour predicted geomagnetic outlook (kept separate from observed indices)
+                </p>
+              </div>
+              {activeForecastKp ? (
+                <div className="font-cd-mono text-xs text-right">
+                  <span className="text-[#38BDF8]">Kp {activeForecastKp.kpValue.toFixed(2)}</span>
+                  <span className="mx-1.5 text-[#929CAB]">·</span>
+                  <span className="text-[#AAB7C8]">{activeForecastKp.gScale}</span>
+                </div>
+              ) : (
+                <span className="font-cd-mono text-xs text-[#929CAB]">UNAVAILABLE</span>
+              )}
+            </div>
+
+            {kpForecastSeries.length === 0 ? (
+              <div className="h-36 flex items-center justify-center border border-dashed border-[#252F3D] rounded-[10px] text-xs text-[#929CAB]">
+                Official 3-day NOAA Kp forecast is temporarily unavailable.
+              </div>
+            ) : (
+              <>
+                <div className="relative h-36 flex items-end gap-1 pt-5 pb-2 border-b border-[#252F3D]">
+                  <div
+                    className="absolute left-0 right-0 border-t border-dashed border-[#C8A96B]/55 pointer-events-none"
+                    style={{ bottom: `${(5 / 9) * 100}%` }}
+                  >
+                    <span className="font-cd-mono text-[10px] text-[#C8A96B] bg-[#080F1D] pr-1.5 -mt-2.5 inline-block">
+                      G1 (Kp 5)
+                    </span>
+                  </div>
+                  {kpForecastSeries.map((kp, idx) => {
+                    const heightPct = Math.max(6, Math.min(100, (kp.kpValue / 9) * 100));
+                    const barColor =
+                      kp.kpValue >= 5
+                        ? 'bg-[#C8A96B]'
+                        : kp.kpValue >= 4
+                          ? 'bg-[#38BDF8]'
+                          : 'bg-[#315D91]/75';
+                    return (
+                      <button
+                        key={kp.timestampUtc + idx}
+                        type="button"
+                        onMouseEnter={() => setHoveredForecastIdx(idx)}
+                        onFocus={() => setHoveredForecastIdx(idx)}
+                        onClick={() => setHoveredForecastIdx(idx)}
+                        onMouseLeave={() => setHoveredForecastIdx(null)}
+                        className="flex-1 h-full flex items-end group focus:outline-none"
+                        aria-label={`Forecast Kp ${kp.kpValue} for ${formatShortTime(kp.timestampUtc, useLocalTime)}`}
+                      >
+                        <div
+                          className={`w-full rounded-t-[3px] transition-opacity ${barColor} ${
+                            hoveredForecastIdx === idx ? 'opacity-100 ring-1 ring-[#F4F3EF]' : 'opacity-80 group-hover:opacity-100'
+                          }`}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex justify-between font-cd-mono text-[10px] text-[#929CAB] mt-2">
+                  <span>{formatShortTime(kpForecastSeries[0].timestampUtc, useLocalTime)}</span>
+                  <span>
+                    {activeForecastKp
+                      ? `Selected Window: ${activeForecastKp.timestampUtc.slice(5, 16).replace('T', ' ')} UTC`
+                      : '72-Hour NOAA SWPC Outlook'}
+                  </span>
+                  <span>{formatShortTime(kpForecastSeries[kpForecastSeries.length - 1].timestampUtc, useLocalTime)}</span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Recent Activity Comparison: Flare Class & Kp Severity Distribution */}
+        <div className="lg:col-span-6 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <div>
+                <h3 className="text-base font-semibold text-[#F4F3EF]">Event &amp; Severity Comparison</h3>
+                <p className="text-xs text-[#929CAB] mt-0.5">
+                  Comparing observed solar flare classes and Kp intervals across the retrieved window
+                </p>
+              </div>
+              <span className="font-cd-mono text-[11px] text-[#C8A96B]">{analytics.provenance}</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="space-y-2.5">
+                <p className="font-cd-mono text-[11px] text-[#AAB7C8]">SOLAR FLARES BY CLASS ({analytics.totalEventsWindow} EVENTS)</p>
+                {analytics.flareClassCounts.map((item) => {
+                  const pct = Math.round((item.count / maxFlareCount) * 100);
+                  return (
+                    <div key={item.classLabel} className="space-y-1">
+                      <div className="flex justify-between font-cd-mono text-xs">
+                        <span className="text-[#D9E0E8]">Class {item.classLabel}</span>
+                        <span className="text-[#C8A96B]">{item.count}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#030509] border border-[#252F3D] overflow-hidden">
+                        <div
+                          className="h-full bg-[#C8A96B] transition-[width] duration-300"
+                          style={{ width: `${item.count > 0 ? Math.max(8, pct) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2.5">
+                <p className="font-cd-mono text-[11px] text-[#AAB7C8]">OBSERVED KP INTERVAL MIX</p>
+                {analytics.kpDistribution.map((bin) => {
+                  const pct = Math.round((bin.count / maxKpBinCount) * 100);
+                  return (
+                    <div key={bin.rangeLabel} className="space-y-1">
+                      <div className="flex justify-between font-cd-mono text-xs">
+                        <span className="text-[#D9E0E8] truncate pr-2">{bin.rangeLabel}</span>
+                        <span className="text-[#38BDF8] shrink-0">{bin.count}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#030509] border border-[#252F3D] overflow-hidden">
+                        <div
+                          className="h-full bg-[#38BDF8] transition-[width] duration-300"
+                          style={{ width: `${bin.count > 0 ? Math.max(8, pct) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-[#929CAB] mt-4 pt-3 border-t border-[#252F3D]">
+            {analytics.peakCmeSpeedKms !== null
+              ? `Peak cataloged CME speed in window: ${analytics.peakCmeSpeedKms} km/s (Avg ${analytics.averageCmeSpeedKms ?? '—'} km/s).`
+              : 'No cataloged CME speed records in current window.'}
+          </p>
         </div>
       </div>
     </section>

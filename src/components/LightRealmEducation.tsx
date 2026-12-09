@@ -19,6 +19,11 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
   const [bzPolarity, setBzPolarity] = useState<'Southward (-12 nT)' | 'Neutral (0 nT)' | 'Northward (+8 nT)'>(
     'Southward (-12 nT)'
   );
+  const [simR, setSimR] = useState<number>(2);
+  const [simS, setSimS] = useState<number>(1);
+  const [simKp, setSimKp] = useState<number>(6);
+  const simG = simKp >= 9 ? 5 : simKp >= 8 ? 4 : simKp >= 7 ? 3 : simKp >= 6 ? 2 : simKp >= 5 ? 1 : 0;
+  const simOvalLat = (66.5 - 2.4 * simKp).toFixed(1);
 
   // Team 13 Combinational / Sequential FSM & TMR Majority Voter Simulator state
   const [gateInputs, setGateInputs] = useState({
@@ -270,6 +275,146 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
               <div className="pt-3 border-t border-[#E2E8F0]">
                 <p className="font-cd-mono text-[11px] text-[#64748B] mb-1">MAGNETOSPHERE COUPLING PRINCIPLE</p>
                 <p className="text-sm text-[#1E293B] leading-relaxed">{couplingNote}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive What-If Storm Sandbox (Strictly Labeled SIMULATED) */}
+          <div className="mt-8 pt-6 border-t border-[#E2E8F0]">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+              <div>
+                <p className="font-cd-mono text-[11px] text-[#315D91] font-semibold">
+                  SIMULATED EDUCATIONAL SANDBOX · NOT LIVE TELEMETRY
+                </p>
+                <h4 className="font-cd-heading text-xl font-semibold text-[#030509]">
+                  What-If NOAA Scale &amp; Technology Advisory Simulator
+                </h4>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { label: 'Quiet Sun', r: 0, s: 0, kp: 2 },
+                  { label: 'M5 Flare (R2)', r: 2, s: 0, kp: 3 },
+                  { label: 'Strong G3 Storm', r: 2, s: 1, kp: 7 },
+                  { label: 'Extreme G5 Benchmark', r: 4, s: 3, kp: 9 },
+                ] as const).map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setSimR(preset.r);
+                      setSimS(preset.s);
+                      setSimKp(preset.kp);
+                    }}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-[8px] border transition-colors ${
+                      simR === preset.r && simS === preset.s && simKp === preset.kp
+                        ? 'bg-[#080F1D] text-[#F4F3EF] border-[#080F1D]'
+                        : 'bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:border-[#315D91]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-4 rounded-[12px] bg-[#F8FAFC] border border-[#E2E8F0] p-4">
+                <div>
+                  <div className="flex justify-between text-xs font-medium text-[#080F1D] mb-1">
+                    <label htmlFor="sim-r">Simulated R-Scale (Flare)</label>
+                    <span className="font-cd-mono text-[#315D91]">R{simR}</span>
+                  </div>
+                  <input
+                    id="sim-r"
+                    type="range"
+                    min={0}
+                    max={5}
+                    step={1}
+                    value={simR}
+                    onChange={(e) => setSimR(Number(e.target.value))}
+                    className="w-full accent-[#315D91] cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-medium text-[#080F1D] mb-1">
+                    <label htmlFor="sim-s">Simulated S-Scale (Protons)</label>
+                    <span className="font-cd-mono text-[#315D91]">S{simS}</span>
+                  </div>
+                  <input
+                    id="sim-s"
+                    type="range"
+                    min={0}
+                    max={5}
+                    step={1}
+                    value={simS}
+                    onChange={(e) => setSimS(Number(e.target.value))}
+                    className="w-full accent-[#315D91] cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-medium text-[#080F1D] mb-1">
+                    <label htmlFor="sim-kp">Simulated Planetary Kp</label>
+                    <span className="font-cd-mono text-[#315D91]">
+                      Kp {simKp} (G{simG})
+                    </span>
+                  </div>
+                  <input
+                    id="sim-kp"
+                    type="range"
+                    min={0}
+                    max={9}
+                    step={1}
+                    value={simKp}
+                    onChange={(e) => setSimKp(Number(e.target.value))}
+                    className="w-full accent-[#315D91] cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED AURORAL REACH</p>
+                  <p className="font-cd-mono text-lg font-semibold text-[#030509] mt-1">
+                    ~{simOvalLat}° Geomag Lat
+                  </p>
+                  <p className="text-xs text-[#475569] mt-1">
+                    {simKp >= 7
+                      ? 'Oval expands deeply into mid-latitudes when dark & cloud-free.'
+                      : simKp >= 5
+                        ? 'Visible across northern tier & sub-polar dark skies.'
+                        : 'Confined mainly near polar auroral ovals.'}
+                  </p>
+                </div>
+                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED HF RADIO &amp; AVIATION</p>
+                  <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
+                    {simR >= 3
+                      ? 'Wide sunlit-side HF radio blackout possible for ~1h; polar HF degraded if S-scale ≥ 1.'
+                      : simR >= 1 || simS >= 1
+                        ? 'Minor sunlit D-layer or polar-cap HF signal absorption possible.'
+                        : 'Nominal HF propagation expected across sunlit and polar corridors.'}
+                  </p>
+                </div>
+                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED SATELLITE &amp; GNSS</p>
+                  <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
+                    {simS >= 3 || simG >= 3
+                      ? 'Elevated LEO drag, spacecraft surface charging, and single-frequency GNSS scintillation possible.'
+                      : simS >= 1 || simG >= 1
+                        ? 'Minor attitude/drag adjustments and mild high-latitude GNSS noise possible.'
+                        : 'Nominal orbital environment and standard GNSS ionospheric error.'}
+                  </p>
+                </div>
+                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED POWER &amp; GROUND SAFETY</p>
+                  <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
+                    {simG >= 4
+                      ? 'High-latitude utilities actively manage GICs & voltage control; people on the ground remain shielded.'
+                      : simG >= 2
+                        ? 'High-latitude transformer voltage alarms possible; no guaranteed local city outages.'
+                        : 'Quiet geomagnetic conditions; surface infrastructure and public health unaffected.'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>

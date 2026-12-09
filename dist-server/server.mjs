@@ -447,6 +447,7 @@ function closeHistoryStore() {
 
 // server/spaceWeatherService.ts
 var CACHE_TTL_MS = 5 * 60 * 1e3;
+var SWR_MAX_AGE_MS = 15 * 60 * 1e3;
 var PRUNE_INTERVAL_MS = 60 * 60 * 1e3;
 var cachedSnapshot = null;
 var cachedAtMs = 0;
@@ -510,8 +511,12 @@ function finiteOrNull(v) {
   return Number.isFinite(n) && n > -9990 ? n : null;
 }
 function newestFirst(rows) {
-  const t = (r) => Date.parse(normalizeUtcIso(String(r?.time_tag ?? "")) ?? "") || 0;
-  return rows.slice().sort((a, b) => t(b) - t(a));
+  const keyed = rows.map((row) => ({
+    row,
+    ts: Date.parse(normalizeUtcIso(String(row?.time_tag ?? "")) ?? "") || 0
+  }));
+  keyed.sort((a, b) => b.ts - a.ts);
+  return keyed.map((k) => k.row);
 }
 function freshnessSecondsFrom(observedAtUtc, nowIso) {
   if (!observedAtUtc) return null;
@@ -688,10 +693,22 @@ function buildUnavailableDataset(dataset, source, sourceUrl, label, units, fetch
   };
 }
 async function getSpaceWeatherSnapshot(forceRefresh = false) {
-  if (!forceRefresh && cachedSnapshot && Date.now() - cachedAtMs < CACHE_TTL_MS) {
+  const ageMs = cachedSnapshot ? Date.now() - cachedAtMs : Number.POSITIVE_INFINITY;
+  if (!forceRefresh && cachedSnapshot && ageMs < CACHE_TTL_MS) {
     return {
       ...cachedSnapshot,
       dataFreshnessStatus: cachedSnapshot.dataFreshnessStatus === "fallback" ? "fallback" : "cached"
+    };
+  }
+  if (!forceRefresh && cachedSnapshot && cachedSnapshot.dataFreshnessStatus !== "fallback" && ageMs < SWR_MAX_AGE_MS) {
+    if (!inFlightSnapshotPromise) {
+      inFlightSnapshotPromise = fetchAndBuildSnapshot().catch(() => cachedSnapshot).finally(() => {
+        inFlightSnapshotPromise = null;
+      });
+    }
+    return {
+      ...cachedSnapshot,
+      dataFreshnessStatus: "cached"
     };
   }
   if (inFlightSnapshotPromise) {
@@ -710,6 +727,7 @@ async function fetchAndBuildSnapshot() {
   const [
     scalesRes,
     kpRes,
+    kpForecastRes,
     plasmaRes,
     magRes,
     xrayRes,
@@ -721,6 +739,7 @@ async function fetchAndBuildSnapshot() {
   ] = await Promise.allSettled([
     fetchJsonWithRetry("https://services.swpc.noaa.gov/products/noaa-scales.json"),
     fetchJsonWithRetry("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"),
+    fetchJsonWithRetry("https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json", 3500, 0),
     fetchJsonWithRetry("https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json"),
     fetchJsonWithRetry("https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json"),
     fetchJsonWithRetry("https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json"),
@@ -895,6 +914,28 @@ async function fetchAndBuildSnapshot() {
         recordCount: kpSeries.length
       };
     }
+  }
+  let kpForecastSeries = [];
+  if (kpForecastRes.status === "fulfilled" && Array.isArray(kpForecastRes.value.data)) {
+    const parsedForecast = [];
+    for (const row of kpForecastRes.value.data) {
+      if (!row || typeof row !== "object") continue;
+      const obsFlag = String(row.observed ?? "").toLowerCase();
+      if (obsFlag !== "predicted") continue;
+      const iso = normalizeUtcIso(String(row.time_tag ?? ""));
+      const kpNum = parseFloat(String(row.kp ?? ""));
+      if (!iso || Number.isNaN(kpNum) || kpNum < 0 || kpNum > 9) continue;
+      const g = kpToGScale(kpNum);
+      parsedForecast.push({
+        timestampUtc: iso,
+        kpValue: Number(kpNum.toFixed(2)),
+        status: "Forecast",
+        provenance: "FORECAST",
+        gScale: g.label.split(" ")[0],
+        source: "NOAA SWPC 3-Day Forecast"
+      });
+    }
+    kpForecastSeries = parsedForecast.sort((a, b) => Date.parse(a.timestampUtc) - Date.parse(b.timestampUtc)).slice(0, 24);
   }
   const WIND_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json";
   let solarWindSeries = [];
@@ -1266,6 +1307,7 @@ async function fetchAndBuildSnapshot() {
     latestSolarWind: solarWindSeries.length > 0 ? solarWindSeries[solarWindSeries.length - 1] : null,
     solarWindSeries,
     kpSeries,
+    kpForecastSeries,
     latestGoesXray: goesXraySeries.length > 0 ? goesXraySeries[goesXraySeries.length - 1] : null,
     goesXraySeries,
     latestGoesProton: goesProtonSeries.length > 0 ? goesProtonSeries[goesProtonSeries.length - 1] : null,
@@ -1411,7 +1453,11 @@ function isTargetCoolingDown(key) {
   return true;
 }
 function setTargetCooldown(key, ms) {
-  cooldownUntilMs.set(key, Date.now() + ms);
+  const now = Date.now();
+  for (const [k, until] of cooldownUntilMs) {
+    if (now >= until) cooldownUntilMs.delete(k);
+  }
+  cooldownUntilMs.set(key, now + ms);
 }
 function resolveConfiguredGeminiModel() {
   const configured = (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
@@ -1496,6 +1542,9 @@ function buildVerifiedFallback(event, snapshot, question, aiNotice, meta) {
       staleOrMissingNotes.push(`${ds.label}: ${ds.provenance}`);
     }
   }
+  const forecastSeries = snapshot.kpForecastSeries ?? [];
+  const peakForecast = forecastSeries.length > 0 ? forecastSeries.reduce((best, item) => item.kpValue > best.kpValue ? item : best, forecastSeries[0]) : null;
+  const forecastLine = peakForecast ? ` Official NOAA 3-Day Forecast (${peakForecast.provenance}): peak Kp ${peakForecast.kpValue.toFixed(1)} (${peakForecast.gScale}) near ${peakForecast.timestampUtc}.` : "";
   return {
     mode: "verified-fallback",
     provider: "NOAA/NASA Knowledge Base",
@@ -1508,7 +1557,7 @@ function buildVerifiedFallback(event, snapshot, question, aiNotice, meta) {
     eventTitle: targetTitle,
     plainLanguageSummary: event ? `${event.officialClassification} (${event.provenance}) cataloged by ${event.source} at ${event.startTimeUtc}. ${event.summaryNote}${question ? ` Regarding "${question.slice(0, 120)}": ` : " "}Space weather reflects natural solar energy releases interacting with Earth\u2019s upper atmosphere and magnetic field.` : `NOAA Space Weather Scales are R${snapshot.scales.r.level} (${snapshot.scales.r.provenance}), S${snapshot.scales.s.level} (${snapshot.scales.s.provenance}), and G${snapshot.scales.g.level} (${snapshot.scales.g.provenance}). ${windLine}`,
     scientificMechanism: isFlare ? "A solar flare is an intense burst of electromagnetic radiation (X-rays and extreme ultraviolet light) from magnetic reconnection near sunspots. Photons reach Earth in ~8.3 minutes and temporarily increase ionization in the sunlit D-layer of Earth\u2019s ionosphere." : isCme ? "A Coronal Mass Ejection (CME) expels magnetized solar plasma into interplanetary space. When Earth-directed and carrying a southward interplanetary magnetic field (negative Bz), it couples with Earth\u2019s magnetosphere over 15\u201372 hours." : isGst ? "A geomagnetic storm occurs when enhanced solar wind momentum and southward magnetic fields transfer energy into Earth\u2019s magnetosphere, driving ring currents, auroral oval expansion, and ionospheric disturbances." : "Continuous solar wind plasma streams outward from the solar corona and interacts with Earth\u2019s dipole magnetosphere, modulated by solar flares, CMEs, and high-speed coronal hole streams.",
-    observedVsForecast: event ? `Record (${event.provenance}): ${event.source} cataloged ${event.officialClassification} at ${event.startTimeUtc}${event.measuredSpeedKms ? ` with measured speed ${event.measuredSpeedKms} km/s` : ""}${event.kpIndex !== void 0 ? ` and Kp ${event.kpIndex.toFixed(1)}` : ""}. Official Scale Context: ${event.severityScale}. Current Telemetry: ${windLine} ${xrayLine} ${protonLine}` : `Telemetry Snapshot: ${windLine} ${xrayLine} ${protonLine} Official NOAA Scales: R${snapshot.scales.r.level}, S${snapshot.scales.s.level}, G${snapshot.scales.g.level}.`,
+    observedVsForecast: event ? `Record (${event.provenance}): ${event.source} cataloged ${event.officialClassification} at ${event.startTimeUtc}${event.measuredSpeedKms ? ` with measured speed ${event.measuredSpeedKms} km/s` : ""}${event.kpIndex !== void 0 ? ` and Kp ${event.kpIndex.toFixed(1)}` : ""}. Official Scale Context: ${event.severityScale}. Current Telemetry: ${windLine} ${xrayLine} ${protonLine}${forecastLine}` : `Telemetry Snapshot: ${windLine} ${xrayLine} ${protonLine} Official NOAA Scales: R${snapshot.scales.r.level}, S${snapshot.scales.s.level}, G${snapshot.scales.g.level}.${forecastLine}`,
     technologyImpacts: {
       hfRadio: {
         statusLevel: isFlare && rank >= 1 ? impactLevel : snapshot.scales.r.level >= 1 ? "Low" : "Minimal",
@@ -1597,6 +1646,19 @@ function buildCompactContext(event, snapshot, question, audienceLevel) {
       pfu: snapshot.latestGoesProton.fluxPfu,
       provenance: snapshot.latestGoesProton.provenance
     } : null,
+    kpForecast: snapshot.kpForecastSeries && snapshot.kpForecastSeries.length > 0 ? (() => {
+      const peak = snapshot.kpForecastSeries.reduce(
+        (best, item) => item.kpValue > best.kpValue ? item : best,
+        snapshot.kpForecastSeries[0]
+      );
+      return {
+        windowCount: snapshot.kpForecastSeries.length,
+        peakKp: peak.kpValue,
+        peakGScale: peak.gScale,
+        peakUtc: peak.timestampUtc,
+        provenance: peak.provenance
+      };
+    })() : null,
     datasets: Object.fromEntries(
       Object.entries(snapshot.datasets).map(([k, v]) => [k, `${v.provenance}:${v.dataStatus}`])
     ),
@@ -2366,6 +2428,11 @@ var SOURCE_FILES_ALLOWLIST = [
   { relPath: "src/components/AiExplainerPanel.tsx", category: "Frontend (React/TS)", description: "Responsible AI briefing & 4-domain technology impact matrix" },
   { relPath: "src/components/LightRealmEducation.tsx", category: "Frontend (React/TS)", description: "Eternal Ivory contrast classroom simulator, glossary & quiz" },
   { relPath: "src/components/DeliverablesHub.tsx", category: "Frontend (React/TS)", description: "ZIP manifest inspector, 12-team directory & design showcase" },
+  { relPath: "src/components/AuroraParticleField.tsx", category: "Frontend (React/TS)", description: "Compositor-friendly aurora glow & animated solar particle backdrop" },
+  { relPath: "src/components/InteractiveSunEarthExplorer.tsx", category: "Frontend (React/TS)", description: "Interactive 5-node Sun-to-Earth propagation physics explorer" },
+  { relPath: "src/components/LiveSkyWeatherPanel.tsx", category: "Frontend (React/TS)", description: "Live Open-Meteo surface weather & NOAA Kp aurora visibility evaluator" },
+  { relPath: "src/components/SolarVisualObservatory.tsx", category: "Frontend (React/TS)", description: "Live NOAA GOES SUVI EUV solar disk & Ovation auroral oval imagery viewer" },
+  { relPath: "src/components/VisitorGuideDeck.tsx", category: "Frontend (React/TS)", description: "Visitor persona brief, plain-language summary & verified telemetry export hub" },
   // Python FastAPI Implementation
   { relPath: "backend-fastapi/main.py", category: "Backend (FastAPI)", description: "Functional Python FastAPI service with /api/health, /api/space-weather, /api/explain" },
   { relPath: "backend-fastapi/models.py", category: "Backend (FastAPI)", description: "Pydantic v2 telemetry, DatasetHealth, GOES X-ray/proton & ProvenanceTag schemas" },
@@ -3081,6 +3148,7 @@ function assessSky(cloudPct) {
 var CLOUD_CACHE_TTL_MS = 5 * 60 * 1e3;
 var MAX_CLOUD_CACHE_ENTRIES = 128;
 var cloudCoverCache = /* @__PURE__ */ new Map();
+var inFlightMeteo = /* @__PURE__ */ new Map();
 async function fetchOpenMeteoCurrent(lat, lon, fetchImpl = fetch, baseUrl = OPEN_METEO_URL, timeoutMs = 8e3) {
   const useCache = fetchImpl === fetch && baseUrl === OPEN_METEO_URL;
   const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}`;
@@ -3088,6 +3156,10 @@ async function fetchOpenMeteoCurrent(lat, lon, fetchImpl = fetch, baseUrl = OPEN
     const cached = cloudCoverCache.get(cacheKey);
     if (cached && cached.expiresAtMs > Date.now()) {
       return cached.value;
+    }
+    const pending = inFlightMeteo.get(cacheKey);
+    if (pending) {
+      return pending;
     }
   }
   const unavailable = {
@@ -3100,39 +3172,53 @@ async function fetchOpenMeteoCurrent(lat, lon, fetchImpl = fetch, baseUrl = OPEN
       weatherSummary: "Unavailable"
     }
   };
-  const url = `${baseUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=cloud_cover,temperature_2m,wind_speed_10m,relative_humidity_2m,is_day,weather_code&timezone=UTC`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, { signal: controller.signal, headers: { Accept: "application/json" } });
-    if (!res.ok) return unavailable;
-    const body = await res.json();
-    const cur = body?.current;
-    const v = cur?.cloud_cover;
-    const pct = typeof v === "number" && v >= 0 && v <= 100 ? v : null;
-    const reading = {
-      cloudCoverPct: pct,
-      weather: {
-        temperatureC: typeof cur?.temperature_2m === "number" && Number.isFinite(cur.temperature_2m) ? cur.temperature_2m : null,
-        windSpeedKmh: typeof cur?.wind_speed_10m === "number" && Number.isFinite(cur.wind_speed_10m) ? cur.wind_speed_10m : null,
-        humidityPct: typeof cur?.relative_humidity_2m === "number" && Number.isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : null,
-        isDay: typeof cur?.is_day === "number" ? cur.is_day === 1 : null,
-        weatherSummary: describeWmoWeatherCode(cur?.weather_code)
+  const runFetch = async () => {
+    const url = `${baseUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=cloud_cover,temperature_2m,wind_speed_10m,relative_humidity_2m,is_day,weather_code&timezone=UTC`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(url, { signal: controller.signal, headers: { Accept: "application/json" } });
+      if (!res.ok) return unavailable;
+      const body = await res.json();
+      const cur = body?.current;
+      const v = cur?.cloud_cover;
+      const pct = typeof v === "number" && v >= 0 && v <= 100 ? v : null;
+      const reading = {
+        cloudCoverPct: pct,
+        weather: {
+          temperatureC: typeof cur?.temperature_2m === "number" && Number.isFinite(cur.temperature_2m) ? cur.temperature_2m : null,
+          windSpeedKmh: typeof cur?.wind_speed_10m === "number" && Number.isFinite(cur.wind_speed_10m) ? cur.wind_speed_10m : null,
+          humidityPct: typeof cur?.relative_humidity_2m === "number" && Number.isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : null,
+          isDay: typeof cur?.is_day === "number" ? cur.is_day === 1 : null,
+          weatherSummary: describeWmoWeatherCode(cur?.weather_code)
+        }
+      };
+      if (useCache && (pct !== null || reading.weather.temperatureC !== null)) {
+        const now = Date.now();
+        for (const [k, entry] of cloudCoverCache) {
+          if (entry.expiresAtMs <= now) cloudCoverCache.delete(k);
+        }
+        if (cloudCoverCache.size >= MAX_CLOUD_CACHE_ENTRIES) {
+          const oldestKey = cloudCoverCache.keys().next().value;
+          if (oldestKey) cloudCoverCache.delete(oldestKey);
+        }
+        cloudCoverCache.set(cacheKey, { expiresAtMs: now + CLOUD_CACHE_TTL_MS, value: reading });
       }
-    };
-    if (useCache && pct !== null) {
-      if (cloudCoverCache.size >= MAX_CLOUD_CACHE_ENTRIES) {
-        const oldestKey = cloudCoverCache.keys().next().value;
-        if (oldestKey) cloudCoverCache.delete(oldestKey);
-      }
-      cloudCoverCache.set(cacheKey, { expiresAtMs: Date.now() + CLOUD_CACHE_TTL_MS, value: reading });
+      return reading;
+    } catch {
+      return unavailable;
+    } finally {
+      clearTimeout(timer);
     }
-    return reading;
-  } catch {
-    return unavailable;
-  } finally {
-    clearTimeout(timer);
+  };
+  if (!useCache) {
+    return runFetch();
   }
+  const promise = runFetch().finally(() => {
+    inFlightMeteo.delete(cacheKey);
+  });
+  inFlightMeteo.set(cacheKey, promise);
+  return promise;
 }
 async function computeAuroraConditions(params) {
   const { lat, lon, kp } = params;
@@ -3419,10 +3505,10 @@ async function createApp() {
     next();
   });
   initHistoryStore();
-  try {
-    await getDeliverablePackage();
-  } catch (err) {
-    console.error("Failed to prepare Cloud Dynasty ZIP archive:", err);
+  if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
+    void getDeliverablePackage().catch((err) => {
+      console.error("Background package warm-up error:", err);
+    });
   }
   const explainLimiter = createRateLimiter(20, 6e4);
   const refreshLimiter = createRateLimiter(12, 6e4);
@@ -3513,6 +3599,93 @@ async function createApp() {
     }
   });
   app.use("/downloads", express.static(path4.resolve(process.cwd(), "public", "downloads")));
+  const NOAA_IMAGERY_ALLOWLIST = {
+    "suvi-195": {
+      url: "https://services.swpc.noaa.gov/images/animations/suvi/primary/195/latest.png",
+      contentType: "image/png"
+    },
+    "suvi-304": {
+      url: "https://services.swpc.noaa.gov/images/animations/suvi/primary/304/latest.png",
+      contentType: "image/png"
+    },
+    "aurora-north": {
+      url: "https://services.swpc.noaa.gov/images/aurora-forecast-northern-hemisphere.jpg",
+      contentType: "image/jpeg"
+    },
+    "aurora-south": {
+      url: "https://services.swpc.noaa.gov/images/aurora-forecast-southern-hemisphere.jpg",
+      contentType: "image/jpeg"
+    }
+  };
+  const IMAGERY_FRESH_TTL_MS = 5 * 60 * 1e3;
+  const IMAGERY_STALE_GRACE_MS = 15 * 60 * 1e3;
+  const imageryCache = /* @__PURE__ */ new Map();
+  const inFlightImagery = /* @__PURE__ */ new Map();
+  app.get("/api/noaa-imagery/:channel", async (req, res) => {
+    const channel = String(req.params.channel || "");
+    const target = NOAA_IMAGERY_ALLOWLIST[channel];
+    if (!target) {
+      return res.status(404).json({ error: "Unknown NOAA imagery channel" });
+    }
+    const now = Date.now();
+    const cached = imageryCache.get(channel);
+    if (cached && cached.expiresAtMs > now) {
+      res.setHeader("Content-Type", cached.contentType);
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("X-Imagery-Status", "fresh-cache");
+      return res.send(cached.buf);
+    }
+    let pending = inFlightImagery.get(channel);
+    if (!pending) {
+      pending = (async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7e3);
+        try {
+          const upstream = await fetch(target.url, { signal: controller.signal });
+          if (!upstream.ok) {
+            throw new Error(`NOAA imagery HTTP ${upstream.status}`);
+          }
+          const rawCt = (upstream.headers.get("content-type") || target.contentType).split(";")[0].trim().toLowerCase();
+          if (!rawCt.startsWith("image/")) {
+            throw new Error(`Unexpected upstream content-type: ${rawCt}`);
+          }
+          const arrBuf = await upstream.arrayBuffer();
+          const buf = Buffer.from(arrBuf);
+          if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
+            throw new Error("Invalid imagery payload size");
+          }
+          const fetchedNow = Date.now();
+          imageryCache.set(channel, {
+            expiresAtMs: fetchedNow + IMAGERY_FRESH_TTL_MS,
+            staleUntilMs: fetchedNow + IMAGERY_FRESH_TTL_MS + IMAGERY_STALE_GRACE_MS,
+            contentType: rawCt,
+            buf
+          });
+          return { contentType: rawCt, buf };
+        } finally {
+          clearTimeout(timer);
+        }
+      })().finally(() => {
+        inFlightImagery.delete(channel);
+      });
+      inFlightImagery.set(channel, pending);
+    }
+    try {
+      const fresh = await pending;
+      res.setHeader("Content-Type", fresh.contentType);
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("X-Imagery-Status", "live");
+      return res.send(fresh.buf);
+    } catch {
+      if (cached && cached.staleUntilMs > Date.now()) {
+        res.setHeader("Content-Type", cached.contentType);
+        res.setHeader("Cache-Control", "public, max-age=60");
+        res.setHeader("X-Imagery-Status", "stale-grace");
+        return res.send(cached.buf);
+      }
+      return res.status(503).json({ error: "NOAA imagery temporarily unavailable" });
+    }
+  });
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "API route not found" });
   });
