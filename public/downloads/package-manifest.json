@@ -1,9 +1,9 @@
 {
   "filename": "cloud-dynasty-space-weather-package.zip",
   "downloadUrl": "/api/package/download",
-  "generatedAtUtc": "2026-12-09T16:52:24.845Z",
+  "generatedAtUtc": "2026-12-09T19:16:49.998Z",
   "totalFiles": 95,
-  "totalSizeBytes": 251614,
+  "totalSizeBytes": 257041,
   "items": [
     {
       "path": "package.json",
@@ -219,7 +219,7 @@
       "path": "server/auroraConditions.ts",
       "category": "Backend (Node/TS)",
       "description": "Kp auroral boundary heuristic and Open-Meteo cloud cover evaluator",
-      "sizeBytes": 5380
+      "sizeBytes": 7777
     },
     {
       "path": "server/catalogRoutes.ts",
@@ -261,19 +261,19 @@
       "path": "src/App.tsx",
       "category": "Frontend (React/TS)",
       "description": "Main Cloud Dynasty Observatory SPA integrating all 7 pillars & auto-refresh controls",
-      "sizeBytes": 33311
+      "sizeBytes": 37964
     },
     {
       "path": "src/index.css",
       "category": "Frontend (React/TS)",
       "description": "Tailwind CSS v4 & permanent Cloud Dynasty CSS tokens",
-      "sizeBytes": 1991
+      "sizeBytes": 3239
     },
     {
       "path": "src/types/spaceWeather.ts",
       "category": "Frontend (React/TS)",
       "description": "Shared TypeScript interfaces for provenance, GOES telemetry, dataset health & history",
-      "sizeBytes": 4814
+      "sizeBytes": 5507
     },
     {
       "path": "src/data/brandAssets.ts",
@@ -285,7 +285,7 @@
       "path": "src/data/educationalContent.ts",
       "category": "Frontend (React/TS)",
       "description": "Team 01/11 glossary, classroom quiz & 12-team roster data",
-      "sizeBytes": 11623
+      "sizeBytes": 13767
     },
     {
       "path": "src/components/DatasetHealthPanel.tsx",
@@ -309,13 +309,13 @@
       "path": "src/components/AiExplainerPanel.tsx",
       "category": "Frontend (React/TS)",
       "description": "Responsible AI briefing & 4-domain technology impact matrix",
-      "sizeBytes": 12782
+      "sizeBytes": 16138
     },
     {
       "path": "src/components/LightRealmEducation.tsx",
       "category": "Frontend (React/TS)",
       "description": "Eternal Ivory contrast classroom simulator, glossary & quiz",
-      "sizeBytes": 19287
+      "sizeBytes": 25583
     },
     {
       "path": "src/components/DeliverablesHub.tsx",
@@ -435,7 +435,7 @@
       "path": "tests/auroraConditions.test.ts",
       "category": "Tests",
       "description": "Aurora viewing heuristic and coordinate validation tests",
-      "sizeBytes": 2836
+      "sizeBytes": 4019
     },
     {
       "path": "tests/e2eIntegration.test.ts",

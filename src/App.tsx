@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Bell, BellRing, RefreshCw, WifiOff } from 'lucide-react';
+import { ArrowUpRight, Bell, BellRing, RefreshCw, Sparkles, WifiOff } from 'lucide-react';
 import { SUN_EARTH_DIAGRAM_SVG } from './data/brandAssets';
+import { AuroraParticleField } from './components/AuroraParticleField';
+import { InteractiveSunEarthExplorer } from './components/InteractiveSunEarthExplorer';
+import { LiveSkyWeatherPanel } from './components/LiveSkyWeatherPanel';
 import { ObservatoryCharts } from './components/ObservatoryCharts';
 import { DatasetHealthPanel } from './components/DatasetHealthPanel';
 import { EventTimeline } from './components/EventTimeline';
@@ -47,6 +50,23 @@ export default function App() {
 
   const [manifest, setManifest] = useState<PackageManifest | null>(null);
   const [manifestError, setManifestError] = useState<string | null>(null);
+  const [heroView, setHeroView] = useState<'explorer' | 'schematic'>('explorer');
+  const [auroraFxEnabled, setAuroraFxEnabled] = useState<boolean>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? window.localStorage.getItem('cd_aurora_fx_v1') : null;
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('cd_aurora_fx_v1', String(auroraFxEnabled));
+    } catch {
+      // ignore storage errors
+    }
+  }, [auroraFxEnabled]);
 
   // Optional Enhancement: User Alert Level Notification Preferences (R / S / G thresholds)
   const [showAlertPrefs, setShowAlertPrefs] = useState(false);
@@ -259,6 +279,20 @@ export default function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleCuriosityPrompt = useCallback(
+    (question: string) => {
+      requestExplanation({
+        eventId: selectedEvent?.id,
+        question,
+        audienceLevel,
+        providerPreference,
+      });
+      const el = document.getElementById('briefing');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    },
+    [requestExplanation, selectedEvent?.id, audienceLevel, providerPreference]
+  );
+
   const scaleList: ScaleStatus[] = snapshot
     ? [snapshot.scales.r, snapshot.scales.s, snapshot.scales.g]
     : [];
@@ -303,7 +337,13 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#030509] text-[#F4F3EF] flex flex-col">
+    <div className={`min-h-screen bg-[#030509] text-[#F4F3EF] flex flex-col relative ${auroraFxEnabled ? '' : 'cd-fx-reduced'}`}>
+      <AuroraParticleField
+        enabled={auroraFxEnabled}
+        solarWindSpeed={snapshot?.latestSolarWind?.speedKms ?? null}
+        bzNt={snapshot?.latestSolarWind?.bzNt ?? null}
+        gLevel={snapshot?.scales.g.level ?? null}
+      />
       {/* Top Bar Contract: 3 exact zones separated by gap-8 */}
       <header className="sticky top-0 z-40 cd-glass-surface">
         <div className="max-w-[1440px] mx-auto px-6 md:px-10 h-16 flex items-center justify-between gap-8">
@@ -366,7 +406,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1 relative z-10">
         {/* 01 · THE ENTRANCE */}
         <section id="entrance" className="max-w-[1440px] mx-auto px-6 md:px-10 pt-12 pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
@@ -382,7 +422,7 @@ export default function App() {
                   Beyond Boundaries, Beyond Time — Built on Vision, United by Purpose.
                 </p>
                 <p className="text-sm md:text-base text-[#929CAB] mt-5 leading-relaxed max-w-xl">
-                  An architectural heliophysics observatory synthesizing NASA DONKI solar records, NOAA SWPC GOES &amp; L1 telemetry, and responsible Gemini scientific explanations with strict measurement provenance.
+                  An architectural heliophysics observatory synthesizing NASA DONKI solar records, NOAA SWPC GOES &amp; L1 telemetry, Open-Meteo sky weather, and dual-verified scientific explanations with strict measurement provenance.
                 </p>
               </div>
 
@@ -395,6 +435,12 @@ export default function App() {
                   <ArrowUpRight className="w-3.5 h-3.5 text-[#C8A96B]" />
                 </a>
                 <a
+                  href="#sky-weather"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium rounded-[10px] border border-[#252F3D] text-[#D9E0E8] hover:border-[#C8A96B] hover:text-[#F4F3EF] transition-colors whitespace-nowrap"
+                >
+                  Live Sky &amp; Aurora
+                </a>
+                <a
                   href="#light-realm"
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium rounded-[10px] border border-[#252F3D] text-[#D9E0E8] hover:border-[#AAB7C8] hover:text-[#F4F3EF] transition-colors whitespace-nowrap"
                 >
@@ -403,17 +449,53 @@ export default function App() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-4 flex flex-col justify-between">
-              <img
-                src={SUN_EARTH_DIAGRAM_URI}
-                alt="Sun-Earth Magnetosphere and L1 Solar Wind Monitor Diagram"
-                className="w-full h-auto rounded-[10px]"
-                referrerPolicy="no-referrer"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 px-1 font-cd-mono text-[11px] text-[#929CAB]">
-                <span>SUN–EARTH COUPLING SCHEMATIC</span>
-                <span>L1 TELEMETRY ~1.5M KM UPSTREAM</span>
+            <div className="lg:col-span-6 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-cd-mono text-[11px] text-[#929CAB]">
+                  SUN–EARTH VISUALIZER
+                </span>
+                <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]">
+                  <button
+                    type="button"
+                    onClick={() => setHeroView('explorer')}
+                    className={`px-3 py-1 text-xs font-medium rounded-[6px] transition-colors ${
+                      heroView === 'explorer' ? 'bg-[#101827] text-[#C8A96B]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                    }`}
+                  >
+                    Interactive Explorer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroView('schematic')}
+                    className={`px-3 py-1 text-xs font-medium rounded-[6px] transition-colors ${
+                      heroView === 'schematic' ? 'bg-[#101827] text-[#C8A96B]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                    }`}
+                  >
+                    Coupling Diagram
+                  </button>
+                </div>
               </div>
+
+              {heroView === 'explorer' ? (
+                <InteractiveSunEarthExplorer
+                  snapshot={snapshot}
+                  audienceLevel={audienceLevel}
+                  onAskCuriosity={handleCuriosityPrompt}
+                />
+              ) : (
+                <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-4 flex flex-col justify-between cd-glow-surface flex-1">
+                  <img
+                    src={SUN_EARTH_DIAGRAM_URI}
+                    alt="Sun-Earth Magnetosphere and L1 Solar Wind Monitor Diagram"
+                    className="w-full h-auto rounded-[10px]"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 px-1 font-cd-mono text-[11px] text-[#929CAB]">
+                    <span>SUN–EARTH COUPLING SCHEMATIC</span>
+                    <span>L1 TELEMETRY ~1.5M KM UPSTREAM</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -508,6 +590,20 @@ export default function App() {
                   <Bell className="w-3.5 h-3.5 text-[#C8A96B]" />
                 )}
                 Alert Preferences
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAuroraFxEnabled((v) => !v)}
+                aria-pressed={auroraFxEnabled}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-[9px] border transition-colors ${
+                  auroraFxEnabled
+                    ? 'border-[#C8A96B]/60 bg-[#101827] text-[#C8A96B]'
+                    : 'border-[#252F3D] bg-[#080F1D] text-[#929CAB] hover:text-[#F4F3EF]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Aurora FX: {auroraFxEnabled ? 'On' : 'Off'}
               </button>
 
               <button
@@ -613,7 +709,7 @@ export default function App() {
                   {scaleList.map((scale) => (
                     <div
                       key={scale.category}
-                      className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between"
+                      className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#929CAB]">
@@ -634,7 +730,7 @@ export default function App() {
                   ))}
 
                   {snapshot && (
-                    <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between">
+                    <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface">
                       <div>
                         <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#929CAB]">
                           <span>L1 SOLAR WIND</span>
@@ -670,6 +766,12 @@ export default function App() {
               )}
           </div>
 
+          {/* Live Local Weather & Aurora Observatory */}
+          <LiveSkyWeatherPanel
+            useLocalTime={useLocalTime}
+            onExploreAuroraCuriosity={handleCuriosityPrompt}
+          />
+
           {/* Dataset-Level Provenance & Health Table */}
           {snapshot && (
             <DatasetHealthPanel
@@ -703,6 +805,7 @@ export default function App() {
           {/* 04 · Responsible Gemini Scientific Briefing */}
           <AiExplainerPanel
             selectedEvent={selectedEvent}
+            snapshot={snapshot}
             audienceLevel={audienceLevel}
             onAudienceLevelChange={setAudienceLevel}
             providerPreference={providerPreference}
@@ -715,14 +818,17 @@ export default function App() {
         </section>
 
         {/* 05 · THE LIGHT REALM */}
-        <LightRealmEducation />
+        <LightRealmEducation
+          audienceLevel={audienceLevel}
+          onAudienceLevelChange={setAudienceLevel}
+        />
 
-        {/* 06 & 07 · 12-Team Architecture, Design System & ZIP Package */}
+        {/* 06 & 07 · 12-Team Architecture, Design System & Verification */}
         <DeliverablesHub manifest={manifest} manifestError={manifestError} />
       </main>
 
       {/* Monumental Cloud Dynasty Footer */}
-      <footer className="border-t border-[#252F3D] bg-[#030509] py-14">
+      <footer className="relative z-10 border-t border-[#252F3D] bg-[#030509] py-14">
         <div className="max-w-[1440px] mx-auto px-6 md:px-10 flex flex-col md:flex-row md:items-end justify-between gap-8">
           <div>
             <p className="font-cd-heading text-4xl md:text-5xl font-semibold tracking-[0.08em] text-[#F4F3EF]">

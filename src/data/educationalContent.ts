@@ -8,6 +8,9 @@ export interface GlossaryEntry {
 
 export interface QuizQuestion {
   id: string;
+  concept: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  glossaryTerm: string;
   question: string;
   options: string[];
   correctIndex: number;
@@ -83,6 +86,9 @@ export const SPACE_WEATHER_GLOSSARY: GlossaryEntry[] = [
 export const CLASSROOM_QUIZ: QuizQuestion[] = [
   {
     id: 'q1',
+    concept: 'Photon Transit & Flares',
+    difficulty: 'Beginner',
+    glossaryTerm: 'Solar Flare',
     question: 'Approximately how long does X-ray radiation from a solar flare take to reach Earth’s sunlit ionosphere?',
     options: ['About 8 minutes', 'About 3 days', 'About 1 hour', 'About 30 seconds'],
     correctIndex: 0,
@@ -91,6 +97,9 @@ export const CLASSROOM_QUIZ: QuizQuestion[] = [
   },
   {
     id: 'q2',
+    concept: 'NOAA Geomagnetic Scales',
+    difficulty: 'Beginner',
+    glossaryTerm: 'Planetary Kp Index',
     question: 'Which NOAA Space Weather Scale measures geomagnetic storm intensity derived from the Planetary Kp index?',
     options: ['R-Scale (Radio Blackouts)', 'S-Scale (Solar Radiation)', 'G-Scale (Geomagnetic Storms)', 'X-Scale (X-Ray Flux)'],
     correctIndex: 2,
@@ -99,6 +108,9 @@ export const CLASSROOM_QUIZ: QuizQuestion[] = [
   },
   {
     id: 'q3',
+    concept: 'Magnetopause Coupling (Bz)',
+    difficulty: 'Intermediate',
+    glossaryTerm: 'Interplanetary Magnetic Field (Bz)',
     question: 'Why does a strongly negative (southward) IMF Bz value increase geomagnetic storm coupling?',
     options: [
       'It reverses Earth’s core rotation',
@@ -112,6 +124,9 @@ export const CLASSROOM_QUIZ: QuizQuestion[] = [
   },
   {
     id: 'q4',
+    concept: 'Scientific Accuracy & Safety',
+    difficulty: 'Beginner',
+    glossaryTerm: 'Coronal Mass Ejection',
     question: 'Which statement aligns with responsible space-weather scientific communication?',
     options: [
       'A G2 storm guarantees a city-wide blackout',
@@ -122,6 +137,38 @@ export const CLASSROOM_QUIZ: QuizQuestion[] = [
     correctIndex: 1,
     explanation:
       'Earth’s atmosphere and magnetosphere shield surface life from solar radiation; responsible reporting separates measurements from forecasts and avoids unsupported local outage claims.',
+  },
+  {
+    id: 'q5',
+    concept: 'Aurora & Sky Visibility',
+    difficulty: 'Intermediate',
+    glossaryTerm: 'Planetary Kp Index',
+    question: 'If Kp reaches 6 (G2), why might an observer inside the auroral oval still miss the aurora?',
+    options: [
+      'Aurora photons cannot travel when surface wind exceeds 15 km/h',
+      'Local cloud cover or daytime sunlight can obscure the upper-atmosphere emission',
+      'Planetary Kp only applies to the Southern Hemisphere',
+      'Radio blackouts erase visible light from oxygen atoms',
+    ],
+    correctIndex: 1,
+    explanation:
+      'Auroral emissions occur ~100–300 km up in the thermosphere; overcast tropospheric clouds or bright daylight block visual observation from the ground.',
+  },
+  {
+    id: 'q6',
+    concept: 'Radiation & Grid Effects',
+    difficulty: 'Advanced',
+    glossaryTerm: 'Solar Energetic Particles',
+    question: 'Which pair correctly links a space-weather driver to its primary technological susceptibility?',
+    options: [
+      'Solar Energetic Particles (S-Scale) -> Polar HF absorption & spacecraft bit-flips; dB/dt -> high-latitude GICs',
+      'Solar Flares (R-Scale) -> Ocean tides; Kp -> GPS satellite orbital speed',
+      'Northward IMF Bz -> Immediate equatorial transformer failure',
+      'Surface cloud cover -> Increased solar proton flux at L1',
+    ],
+    correctIndex: 0,
+    explanation:
+      'High-energy protons follow polar field lines (S-scale), causing Polar Cap Absorption and Single-Event Upsets, while rapid geomagnetic field variations (dB/dt) induce quasi-DC GICs.',
   },
 ];
 

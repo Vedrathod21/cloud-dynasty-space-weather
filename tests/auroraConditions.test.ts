@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { geomagneticLatitude, auroralBoundaryGeomagLat, validateCoordinates, assessGeomagneticVisibility, assessSky, computeAuroraConditions } from '../server/auroraConditions.js';
+import {
+  geomagneticLatitude,
+  auroralBoundaryGeomagLat,
+  validateCoordinates,
+  assessGeomagneticVisibility,
+  assessSky,
+  computeAuroraConditions,
+  describeWmoWeatherCode,
+} from '../server/auroraConditions.js';
 
 const okFetch = (cloud: number) => (async () => new Response(JSON.stringify({ current: { cloud_cover: cloud } }), { status: 200 })) as unknown as typeof fetch;
+
+const fullWeatherFetch = (payload: Record<string, unknown>) =>
+  (async () => new Response(JSON.stringify({ current: payload }), { status: 200 })) as unknown as typeof fetch;
 
 test('geomagnetic latitude: pole ~90, Delhi low, Fairbanks high', () => {
   assert.ok(Math.abs(geomagneticLatitude(80.7, -72.7) - 90) < 0.01);
@@ -41,6 +52,34 @@ test('compute: Open-Meteo failure degrades to unknown sky, never throws', async 
   const bad = (async () => { throw new Error('net down'); }) as unknown as typeof fetch;
   const r = await computeAuroraConditions({ lat: 64.8, lon: -147.7, kp: 5, fetchImpl: bad });
   assert.equal(r.cloudCoverPct, null); assert.equal(r.skyAssessment, 'unknown');
+  assert.equal(r.weather?.weatherSummary, 'Unavailable');
   const r500 = await computeAuroraConditions({ lat: 64.8, lon: -147.7, kp: 5, fetchImpl: (async () => new Response('x', { status: 500 })) as unknown as typeof fetch });
   assert.equal(r500.cloudCoverPct, null);
+});
+
+test('WMO weather codes and surface weather telemetry parse cleanly', async () => {
+  assert.equal(describeWmoWeatherCode(0), 'Clear sky');
+  assert.equal(describeWmoWeatherCode(3), 'Overcast');
+  assert.equal(describeWmoWeatherCode(63), 'Rain');
+  assert.equal(describeWmoWeatherCode(95), 'Thunderstorm');
+  assert.equal(describeWmoWeatherCode(null), 'Unavailable');
+
+  const res = await computeAuroraConditions({
+    lat: 64.8,
+    lon: -147.7,
+    kp: 5,
+    fetchImpl: fullWeatherFetch({
+      cloud_cover: 12,
+      temperature_2m: -4.5,
+      wind_speed_10m: 11.2,
+      relative_humidity_2m: 68,
+      is_day: 0,
+      weather_code: 1,
+    }),
+  });
+  assert.equal(res.weather?.temperatureC, -4.5);
+  assert.equal(res.weather?.windSpeedKmh, 11.2);
+  assert.equal(res.weather?.humidityPct, 68);
+  assert.equal(res.weather?.isDay, false);
+  assert.equal(res.weather?.weatherSummary, 'Mainly clear');
 });

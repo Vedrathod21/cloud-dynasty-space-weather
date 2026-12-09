@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
-import { BookOpen, CheckCircle2, Cpu, RotateCcw, Sun } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, CheckCircle2, Compass, Cpu, GraduationCap, RotateCcw, Sun } from 'lucide-react';
 import { CLASSROOM_QUIZ, SPACE_WEATHER_GLOSSARY } from '../data/educationalContent';
 
-export const LightRealmEducation: React.FC = () => {
+interface LightRealmEducationProps {
+  audienceLevel?: 'beginner' | 'intermediate' | 'advanced';
+  onAudienceLevelChange?: (level: 'beginner' | 'intermediate' | 'advanced') => void;
+}
+
+const PROGRESS_STORAGE_KEY = 'cd_learner_progress_v1';
+
+export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
+  audienceLevel = 'beginner',
+  onAudienceLevelChange,
+}) => {
   const [glossaryLevel, setGlossaryLevel] = useState<'All' | 'Beginner' | 'Intermediate' | 'Advanced'>('All');
+  const [highlightedTerm, setHighlightedTerm] = useState<string | null>(null);
   const [cmeSpeedKms, setCmeSpeedKms] = useState<number>(850);
   const [bzPolarity, setBzPolarity] = useState<'Southward (-12 nT)' | 'Neutral (0 nT)' | 'Northward (+8 nT)'>(
     'Southward (-12 nT)'
@@ -38,8 +49,27 @@ export const LightRealmEducation: React.FC = () => {
   const tmrVoted = ((tmrA & tmrB) | (tmrB & tmrC) | (tmrA & tmrC)) as 0 | 1;
   const tmrFault = !(tmrA === tmrB && tmrB === tmrC);
 
-  // Quiz state
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  // Persistent Quiz & Adaptive Mastery State
+  const [answers, setAnswers] = useState<Record<string, number>>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(PROGRESS_STORAGE_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed as Record<string, number>;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(answers));
+    } catch {
+      // ignore storage errors
+    }
+  }, [answers]);
 
   // Approximate Sun-Earth ballistic transit time (1 AU ≈ 149,597,870 km)
   const transitHours = Math.round(149597870 / (cmeSpeedKms * 3600));
@@ -56,6 +86,31 @@ export const LightRealmEducation: React.FC = () => {
 
   const answeredCount = Object.keys(answers).length;
   const correctCount = CLASSROOM_QUIZ.filter((q) => answers[q.id] === q.correctIndex).length;
+  const masteryPct = Math.round((correctCount / CLASSROOM_QUIZ.length) * 100);
+
+  const adaptiveAdvice = useMemo(() => {
+    const incorrectOrUnanswered = CLASSROOM_QUIZ.filter((q) => answers[q.id] !== q.correctIndex);
+    const nextQuestion = incorrectOrUnanswered[0] ?? null;
+
+    let recommendedDepth: 'beginner' | 'intermediate' | 'advanced' = 'beginner';
+    if (correctCount >= 5) recommendedDepth = 'advanced';
+    else if (correctCount >= 3) recommendedDepth = 'intermediate';
+
+    const recommendedGlossaryFilter: 'Beginner' | 'Intermediate' | 'Advanced' =
+      nextQuestion?.difficulty ??
+      (recommendedDepth === 'advanced'
+        ? 'Advanced'
+        : recommendedDepth === 'intermediate'
+          ? 'Intermediate'
+          : 'Beginner');
+
+    return {
+      recommendedDepth,
+      recommendedGlossaryFilter,
+      nextConcept: nextQuestion ? nextQuestion.concept : 'All Core Concepts Mastered',
+      nextTerm: nextQuestion ? nextQuestion.glossaryTerm : 'Geomagnetically Induced Currents',
+    };
+  }, [answers, correctCount]);
 
   return (
     <section
@@ -65,7 +120,7 @@ export const LightRealmEducation: React.FC = () => {
     >
       <div className="max-w-[1440px] mx-auto px-6 md:px-10">
         {/* Signature Light Realm Header */}
-        <div className="max-w-3xl mb-14">
+        <div className="max-w-3xl mb-10">
           <p className="font-cd-mono text-xs tracking-[0.2em] text-[#315D91] font-semibold mb-3">
             05 · THE VISION · A DIFFERENT DIMENSION
           </p>
@@ -78,6 +133,65 @@ export const LightRealmEducation: React.FC = () => {
           <p className="text-base text-[#252F3D] mt-4 leading-relaxed">
             A dedicated Light Realm studio designed for students, educators, and astronomy communities—translating heliophysics into intuitive clarity without losing scientific precision.
           </p>
+        </div>
+
+        {/* Adaptive Learner Mastery & Next-Step Advisor */}
+        <div className="rounded-[14px] border border-[#CBD5E1] bg-white p-6 md:p-7 mb-10">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold">
+                <GraduationCap className="w-4 h-4" />
+                <span>ADAPTIVE LEARNER TRACKER · LOCAL PROGRESS</span>
+              </div>
+              <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">
+                Mastery: {correctCount} / {CLASSROOM_QUIZ.length} Concepts ({masteryPct}%)
+              </h3>
+              <p className="text-xs md:text-sm text-[#475569] max-w-2xl">
+                {answeredCount === 0
+                  ? 'Answer the knowledge checks below to track mastered concepts and unlock tailored explanation depth recommendations.'
+                  : correctCount === CLASSROOM_QUIZ.length
+                    ? 'Every concept verified. Switch the Scientific Briefing engine to Advanced depth to explore physical coupling equations and grid dB/dt mechanics.'
+                    : `Recommended next focus: "${adaptiveAdvice.nextConcept}" — review "${adaptiveAdvice.nextTerm}" in the glossary below.`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setGlossaryLevel(adaptiveAdvice.recommendedGlossaryFilter);
+                  setHighlightedTerm(adaptiveAdvice.nextTerm);
+                  const el = document.getElementById('glossary-panel');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[9px] border border-[#315D91] bg-[#F0F5FA] text-[#080F1D] hover:bg-[#E2ECF7] transition-colors whitespace-nowrap"
+              >
+                <Compass className="w-3.5 h-3.5 text-[#315D91]" />
+                Jump to Next Concept
+              </button>
+
+              {onAudienceLevelChange && (
+                <button
+                  type="button"
+                  onClick={() => onAudienceLevelChange(adaptiveAdvice.recommendedDepth)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[9px] bg-[#080F1D] text-[#F4F3EF] hover:bg-[#101827] transition-colors whitespace-nowrap"
+                >
+                  Sync Briefing Depth:{' '}
+                  <span className="capitalize text-[#C8A96B]">
+                    {adaptiveAdvice.recommendedDepth}
+                  </span>
+                  {audienceLevel === adaptiveAdvice.recommendedDepth ? ' (Active)' : ''}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 h-2 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+            <div
+              className="h-full bg-[#315D91] transition-[width] duration-300"
+              style={{ width: `${masteryPct}%` }}
+            />
+          </div>
         </div>
 
         {/* Interactive Sun-Earth Transit Classroom Simulator */}
@@ -279,7 +393,7 @@ export const LightRealmEducation: React.FC = () => {
         {/* Two-column Glossary + Interactive Quiz */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Glossary */}
-          <div className="lg:col-span-7">
+          <div id="glossary-panel" className="lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#315D91]" />
@@ -292,7 +406,10 @@ export const LightRealmEducation: React.FC = () => {
                   <button
                     key={lvl}
                     type="button"
-                    onClick={() => setGlossaryLevel(lvl)}
+                    onClick={() => {
+                      setGlossaryLevel(lvl);
+                      setHighlightedTerm(null);
+                    }}
                     className={`px-3 py-1 text-xs font-medium rounded-[6px] whitespace-nowrap transition-colors ${
                       glossaryLevel === lvl
                         ? 'bg-white text-[#030509] shadow-xs'
@@ -305,21 +422,34 @@ export const LightRealmEducation: React.FC = () => {
               </div>
             </div>
 
-            <div className="divide-y divide-[#CBD5E1] rounded-[14px] border border-[#CBD5E1] bg-white">
-              {filteredGlossary.map((entry) => (
-                <div key={entry.term} className="p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                    <h4 className="text-base font-semibold text-[#030509]">{entry.term}</h4>
-                    <span className="font-cd-mono text-xs text-[#315D91]">
-                      {entry.symbol} · {entry.level}
-                    </span>
+            <div className="divide-y divide-[#CBD5E1] rounded-[14px] border border-[#CBD5E1] bg-white overflow-hidden">
+              {filteredGlossary.map((entry) => {
+                const isHighlighted = highlightedTerm === entry.term;
+                return (
+                  <div
+                    key={entry.term}
+                    className={`p-5 transition-colors ${isHighlighted ? 'bg-[#F0F5FA]' : 'bg-white'}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <h4 className="text-base font-semibold text-[#030509]">
+                        {entry.term}
+                        {isHighlighted && (
+                          <span className="ml-2 font-cd-mono text-[11px] font-medium text-[#315D91]">
+                            · Recommended Next
+                          </span>
+                        )}
+                      </h4>
+                      <span className="font-cd-mono text-xs text-[#315D91]">
+                        {entry.symbol} · {entry.level}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#334155] leading-relaxed">{entry.definition}</p>
+                    <p className="text-xs text-[#475569] mt-2 leading-relaxed">
+                      <strong className="text-[#080F1D]">Earth Interaction:</strong> {entry.earthInteraction}
+                    </p>
                   </div>
-                  <p className="text-sm text-[#334155] leading-relaxed">{entry.definition}</p>
-                  <p className="text-xs text-[#475569] mt-2 leading-relaxed">
-                    <strong className="text-[#080F1D]">Earth Interaction:</strong> {entry.earthInteraction}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -330,7 +460,10 @@ export const LightRealmEducation: React.FC = () => {
               {answeredCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setAnswers({})}
+                  onClick={() => {
+                    setAnswers({});
+                    setHighlightedTerm(null);
+                  }}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[#315D91] hover:underline"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -347,7 +480,10 @@ export const LightRealmEducation: React.FC = () => {
 
                 return (
                   <div key={q.id} className="rounded-[14px] border border-[#CBD5E1] bg-white p-5">
-                    <p className="font-cd-mono text-[11px] text-[#64748B] mb-1">QUESTION 0{qIdx + 1}</p>
+                    <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px] text-[#64748B] mb-1">
+                      <span>QUESTION 0{qIdx + 1} · {q.concept.toUpperCase()}</span>
+                      <span className="text-[#315D91]">{q.difficulty}</span>
+                    </div>
                     <p className="text-sm font-semibold text-[#030509] mb-3 leading-snug">{q.question}</p>
                     <div className="space-y-2">
                       {q.options.map((opt, optIdx) => {

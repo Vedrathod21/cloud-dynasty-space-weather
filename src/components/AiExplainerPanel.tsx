@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { Radio, Satellite, ShieldCheck, Compass, Zap, Send } from 'lucide-react';
-import type { AiProviderPreference, ExplanationResponse, SolarEvent } from '../types/spaceWeather';
+import React, { useMemo, useState } from 'react';
+import { Radio, Satellite, ShieldCheck, Compass, Zap, Send, Sparkles, Scale } from 'lucide-react';
+import type { AiProviderPreference, ExplanationResponse, SolarEvent, SpaceWeatherSnapshot } from '../types/spaceWeather';
 
 interface AiExplainerPanelProps {
   selectedEvent: SolarEvent | null;
+  snapshot?: SpaceWeatherSnapshot | null;
   audienceLevel?: 'beginner' | 'intermediate' | 'advanced';
   onAudienceLevelChange?: (level: 'beginner' | 'intermediate' | 'advanced') => void;
   providerPreference?: AiProviderPreference;
@@ -21,6 +22,7 @@ interface AiExplainerPanelProps {
 
 export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
   selectedEvent,
+  snapshot,
   audienceLevel: controlledAudienceLevel,
   onAudienceLevelChange,
   providerPreference: controlledProviderPref,
@@ -45,11 +47,52 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
   };
   const [question, setQuestion] = useState('');
 
+  const curiosityPrompts = useMemo(() => {
+    const wind = snapshot?.latestSolarWind;
+    const xray = snapshot?.latestGoesXray;
+    const gScale = snapshot?.scales.g;
+
+    return [
+      {
+        label: wind
+          ? `Explain ${wind.speedKms} km/s wind & Bz ${wind.bzNt > 0 ? `+${wind.bzNt}` : wind.bzNt} nT`
+          : 'How L1 solar wind Bz drives storms',
+        prompt: wind
+          ? `Right now L1 solar wind is ${wind.speedKms} km/s with IMF Bz ${wind.bzNt} nT. What does that mean for magnetosphere coupling without exaggerating risk?`
+          : 'How do L1 solar wind speed and IMF Bz orientation determine geomagnetic storm coupling?',
+      },
+      {
+        label: xray
+          ? `Why GOES ${xray.flareClass} matters for HF radio`
+          : 'How solar flares affect sunlit HF radio',
+        prompt: xray
+          ? `GOES X-ray flux currently reads ${xray.flareClass} (${xray.fluxWm2.toExponential(2)} W/m²). Which radio bands or latitudes notice changes, and why is surface life unaffected?`
+          : 'How does solar X-ray flux disturb sunlit HF radio while leaving surface life protected?',
+      },
+      {
+        label: gScale ? `Aurora reach at ${gScale.label}` : 'What Kp means for auroras & GPS',
+        prompt: gScale
+          ? `With NOAA ${gScale.label} right now, what happens to the auroral oval, GPS accuracy, and high-latitude power monitoring—and what stays strictly uncertain?`
+          : 'How do NOAA G-scale levels relate to aurora latitude, GPS accuracy, and power grid monitoring?',
+      },
+    ];
+  }, [snapshot]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onGenerateExplanation({
       eventId: selectedEvent?.id,
       question: question.trim() || undefined,
+      audienceLevel,
+      providerPreference,
+    });
+  };
+
+  const handleCuriosityClick = (prompt: string) => {
+    setQuestion(prompt);
+    onGenerateExplanation({
+      eventId: selectedEvent?.id,
+      question: prompt,
       audienceLevel,
       providerPreference,
     });
@@ -134,38 +177,57 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
         </div>
       </div>
 
-      {/* Prompt Bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 mb-6 flex flex-col md:flex-row gap-3 items-stretch md:items-center"
-      >
-        <div className="flex-1 min-w-0">
-          <label htmlFor="science-question" className="sr-only">
-            Ask a scientific question about the selected space weather event
-          </label>
-          <input
-            id="science-question"
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            maxLength={400}
-            placeholder={
-              selectedEvent
-                ? `Ask about "${selectedEvent.title}" or solar-terrestrial effects...`
-                : 'Ask how solar flares, CMEs, or Kp storms interact with Earth technology...'
-            }
-            className="w-full px-4 py-2.5 text-sm rounded-[10px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] placeholder:text-[#929CAB] focus:outline-none focus:border-[#C8A96B]"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-[10px] cd-btn-metallic text-[#F4F3EF] whitespace-nowrap shrink-0 disabled:opacity-50"
+      {/* Prompt Bar + Live Curiosity Chips */}
+      <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 mb-6 space-y-3 cd-glow-surface">
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col md:flex-row gap-3 items-stretch md:items-center"
         >
-          <Send className="w-3.5 h-3.5 text-[#C8A96B]" />
-          {isLoading ? 'Generating Briefing...' : 'Generate Grounded Briefing'}
-        </button>
-      </form>
+          <div className="flex-1 min-w-0">
+            <label htmlFor="science-question" className="sr-only">
+              Ask a scientific question about the selected space weather event
+            </label>
+            <input
+              id="science-question"
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={400}
+              placeholder={
+                selectedEvent
+                  ? `Ask about "${selectedEvent.title}" or solar-terrestrial effects...`
+                  : 'Ask how solar flares, CMEs, or Kp storms interact with Earth technology...'
+              }
+              className="w-full px-4 py-2.5 text-sm rounded-[10px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] placeholder:text-[#929CAB] focus:outline-none focus:border-[#C8A96B]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-[10px] cd-btn-metallic text-[#F4F3EF] whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5 text-[#C8A96B]" />
+            {isLoading ? 'Generating Briefing...' : 'Generate Grounded Briefing'}
+          </button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <span className="inline-flex items-center gap-1 font-cd-mono text-[11px] text-[#C8A96B] mr-1">
+            <Sparkles className="w-3 h-3" /> Live Curiosity Prompts:
+          </span>
+          {curiosityPrompts.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              disabled={isLoading}
+              onClick={() => handleCuriosityClick(item.prompt)}
+              className="px-3 py-1 text-xs rounded-[8px] border border-[#252F3D] bg-[#030509] text-[#D9E0E8] hover:border-[#C8A96B]/70 hover:text-[#F4F3EF] transition-colors disabled:opacity-50"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {error && (
         <div role="alert" className="rounded-[12px] border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200 mb-6">
@@ -180,7 +242,7 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
         </div>
       ) : explanation ? (
         <div className="space-y-6">
-          {/* Epistemic Attribution & Efficiency Telemetry Banner */}
+          {/* Epistemic Attribution & Dual Verification Banner */}
           <div className="rounded-[12px] border border-[#252F3D] bg-[#080F1D] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-[#D9E0E8]">
               <ShieldCheck className="w-4 h-4 text-[#C8A96B] shrink-0" />
@@ -200,6 +262,13 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
                 Generated {new Date(explanation.generatedAtUtc).toISOString().slice(11, 19)} UTC
               </span>
             </div>
+          </div>
+
+          <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] px-4 py-3 flex items-start gap-2.5 text-xs text-[#AAB7C8]">
+            <Scale className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
+            <span>
+              <strong className="text-[#F4F3EF]">Human &amp; Deterministic Dual Verification:</strong> This platform never relies on AI alone. Official NOAA R/S/G thresholds, UTC timestamps, and source records in Sections 01–03 remain auditable independently of AI prose.
+            </span>
           </div>
 
           {explanation.aiNotice && (

@@ -72,14 +72,64 @@ html {
 }
 
 .cd-glass-surface {
-  background: rgba(8, 15, 29, 0.78);
+  background: rgba(8, 15, 29, 0.82);
   backdrop-filter: blur(14px);
   border: 1px solid var(--cd-border);
+}
+
+@keyframes cd-aurora-drift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(4%, 2%, 0) scale(1.06);
+    opacity: 0.68;
+  }
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.42;
+  }
+}
+
+.cd-aurora-ribbon {
+  background:
+    radial-gradient(60% 55% at 18% 22%, rgba(52, 211, 153, 0.16), transparent 68%),
+    radial-gradient(52% 48% at 78% 18%, rgba(56, 189, 248, 0.16), transparent 68%),
+    radial-gradient(45% 42% at 52% 6%, rgba(167, 139, 250, 0.14), transparent 72%);
+  animation: cd-aurora-drift 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.cd-glow-surface {
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(244, 243, 239, 0.06);
+  transition:
+    transform var(--cd-transition),
+    border-color var(--cd-transition),
+    box-shadow var(--cd-transition);
+}
+
+.cd-glow-surface:hover {
+  border-color: rgba(200, 169, 107, 0.48);
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.52),
+    0 0 28px rgba(49, 93, 145, 0.16),
+    inset 0 1px 0 rgba(200, 169, 107, 0.18);
+}
+
+.cd-fx-reduced .cd-aurora-ribbon {
+  animation: none !important;
+  opacity: 0.25;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .cd-aurora-ribbon {
+    animation: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -87,3 +137,4 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+

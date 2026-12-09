@@ -199,3 +199,30 @@ export interface PackageManifest {
   totalSizeBytes: number;
   items: PackageAssetItem[];
 }
+
+export interface LiveSurfaceWeather {
+  temperatureC: number | null;
+  windSpeedKmh: number | null;
+  humidityPct: number | null;
+  isDay: boolean | null;
+  weatherSummary: string;
+}
+
+export interface AuroraConditionsResponse {
+  latitude: number;
+  longitude: number;
+  kp: number;
+  geomagneticLatitude: number;
+  boundaryGeomagLat: number;
+  geomagneticVisibility: 'unlikely' | 'possible' | 'likely';
+  cloudCoverPct: number | null;
+  skyAssessment: 'clear' | 'partly-cloudy' | 'overcast' | 'unknown';
+  overall: 'good' | 'fair' | 'poor';
+  weather?: LiveSurfaceWeather;
+  provenance: {
+    kp: string;
+    cloud: string;
+    model: 'APPROXIMATE_HEURISTIC';
+  };
+  fetchedAtUtc: string;
+}
