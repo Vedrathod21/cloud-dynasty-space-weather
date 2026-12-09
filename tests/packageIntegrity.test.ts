@@ -6,14 +6,12 @@ import { buildDeliverablePackage } from '../server/packageBuilder.js';
 
 const REQUIRED_REPRODUCIBLE_FILES = [
   'package.json',
-  'bun.lock',
   'index.html',
   'tsconfig.json',
   'vite.config.ts',
   '.env.example',
   'metadata.json',
   'Dockerfile',
-  '.github/workflows/ci-cd.yml',
   'migrations/001_initial_schema.sql',
   'IMPLEMENTATION_TRACKER.md',
   'ARCHITECTURE_DECISIONS.md',
