@@ -99,7 +99,11 @@ export const DatasetHealthPanel: React.FC<DatasetHealthPanelProps> = ({
                         </>
                       )}
                     </p>
-                    {ds.error && <p className="text-[11px] text-[#C8A96B] mt-0.5">{ds.error}</p>}
+                    {ds.error && (
+                      <p className="text-[11px] text-[#C8A96B] mt-1 max-w-md leading-relaxed">
+                        {ds.error}
+                      </p>
+                    )}
                   </td>
                   <td className={`py-3 px-5 font-cd-mono whitespace-nowrap ${status.toneClass}`}>
                     {status.symbol}

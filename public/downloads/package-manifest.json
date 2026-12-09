@@ -1,9 +1,9 @@
 {
   "filename": "cloud-dynasty-space-weather-package.zip",
   "downloadUrl": "/api/package/download",
-  "generatedAtUtc": "2026-12-09T19:39:07.182Z",
+  "generatedAtUtc": "2026-12-09T19:55:37.411Z",
   "totalFiles": 100,
-  "totalSizeBytes": 282018,
+  "totalSizeBytes": 282776,
   "items": [
     {
       "path": "package.json",
@@ -195,7 +195,7 @@
       "path": "server/spaceWeatherService.ts",
       "category": "Backend (Node/TS)",
       "description": "6-feed NOAA SWPC/GOES & NASA DONKI ETL pipeline with retries & strict provenance",
-      "sizeBytes": 40745
+      "sizeBytes": 43965
     },
     {
       "path": "server/geminiExplainer.ts",
@@ -291,7 +291,7 @@
       "path": "src/components/DatasetHealthPanel.tsx",
       "category": "Frontend (React/TS)",
       "description": "Per-dataset upstream health, freshness, units, provenance & SQLite archive table",
-      "sizeBytes": 5270
+      "sizeBytes": 5387
     },
     {
       "path": "src/components/ObservatoryCharts.tsx",

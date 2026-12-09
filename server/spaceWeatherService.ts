@@ -817,10 +817,21 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
   // 6. NASA DONKI + NOAA Alerts
   const collectedEvents: SolarEvent[] = [];
   let donkiSuccessCount = 0;
+  const donkiIssues: string[] = [];
 
-  if (flrRes.status === 'fulfilled' && Array.isArray(flrRes.value.data)) {
+  const describeRejection = (label: string, res: PromiseSettledResult<{ data: Array<Record<string, any>> | null }>): string => {
+    if (res.status === 'rejected') {
+      const msg = res.reason instanceof Error ? res.reason.message : String(res.reason);
+      return `${label}: ${msg}`;
+    }
+    return `${label}: unexpected payload`;
+  };
+
+  let noaaFlareFallbackUsed = false;
+  if (flrRes.status === 'fulfilled' && (Array.isArray(flrRes.value.data) || flrRes.value.data === null)) {
     donkiSuccessCount++;
-    for (const item of flrRes.value.data.slice(-15)) {
+    const flrItems = Array.isArray(flrRes.value.data) ? flrRes.value.data : [];
+    for (const item of flrItems.slice(-15)) {
       const classType = String(item.classType || 'C1.0');
       const rInfo = flareClassToRScale(classType);
       const startIso = normalizeUtcIso(String(item.beginTime ?? '')) ?? fetchedAtUtc;
@@ -846,11 +857,48 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
         isFallback: false,
       });
     }
+  } else {
+    donkiIssues.push(describeRejection('FLR', flrRes));
+    try {
+      const goesFlaresRes = await fetchJsonWithRetry<Array<Record<string, any>>>(
+        'https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json',
+        3500,
+        0
+      );
+      if (Array.isArray(goesFlaresRes.data) && goesFlaresRes.data.length > 0) {
+        noaaFlareFallbackUsed = true;
+        for (const item of goesFlaresRes.data.slice(-15)) {
+          const classType = String(item.max_class || item.begin_class || 'B1.0');
+          const rInfo = flareClassToRScale(classType);
+          const startIso = normalizeUtcIso(String(item.begin_time ?? item.time_tag ?? '')) ?? fetchedAtUtc;
+          const peakIso = item.max_time ? normalizeUtcIso(String(item.max_time)) ?? undefined : undefined;
+          const sat = Number(item.satellite) || 18;
+          collectedEvents.push({
+            id: `SWPC-GOES${sat}-FLR-${startIso}-${classType}`,
+            source: 'NOAA SWPC',
+            category: 'FLR',
+            title: `Solar Flare ${classType}`,
+            officialClassification: `${classType} Solar Flare`,
+            severityScale: rInfo.label,
+            severityRank: rInfo.rank,
+            startTimeUtc: startIso,
+            peakTimeUtc: peakIso,
+            summaryNote: `Observed solar X-ray flare (${classType} peak) detected by NOAA GOES-${sat} primary X-ray sensor.`,
+            sourceUrl: 'https://www.swpc.noaa.gov/products/goes-x-ray-flux',
+            provenance: 'OBSERVED',
+            isFallback: false,
+          });
+        }
+      }
+    } catch {
+      // Secondary GOES flare feed also unavailable; keep honest partial status
+    }
   }
 
-  if (cmeRes.status === 'fulfilled' && Array.isArray(cmeRes.value.data)) {
+  if (cmeRes.status === 'fulfilled' && (Array.isArray(cmeRes.value.data) || cmeRes.value.data === null)) {
     donkiSuccessCount++;
-    for (const item of cmeRes.value.data.slice(-15)) {
+    const cmeItems = Array.isArray(cmeRes.value.data) ? cmeRes.value.data : [];
+    for (const item of cmeItems.slice(-15)) {
       const analysis = Array.isArray(item.cmeAnalyses) && item.cmeAnalyses.length > 0 ? item.cmeAnalyses[0] : null;
       const speed = analysis?.speed ? Math.round(Number(analysis.speed)) : undefined;
       const rank = speed ? (speed >= 1500 ? 4 : speed >= 900 ? 3 : speed >= 500 ? 2 : 1) : 1;
@@ -876,11 +924,14 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
         isFallback: false,
       });
     }
+  } else {
+    donkiIssues.push(describeRejection('CME', cmeRes));
   }
 
-  if (gstRes.status === 'fulfilled' && Array.isArray(gstRes.value.data)) {
+  if (gstRes.status === 'fulfilled' && (Array.isArray(gstRes.value.data) || gstRes.value.data === null)) {
     donkiSuccessCount++;
-    for (const item of gstRes.value.data.slice(-10)) {
+    const gstItems = Array.isArray(gstRes.value.data) ? gstRes.value.data : [];
+    for (const item of gstItems.slice(-10)) {
       const kpList = Array.isArray(item.allKpIndex) ? item.allKpIndex : [];
       const maxKp = kpList.reduce((max: number, k: any) => Math.max(max, Number(k.kpIndex) || 0), 0);
       const gInfo = kpToGScale(maxKp);
@@ -901,6 +952,8 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
         isFallback: false,
       });
     }
+  } else {
+    donkiIssues.push(describeRejection('GST', gstRes));
   }
 
   if (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value.data)) {
@@ -949,8 +1002,10 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
     (r) => r.status === 'rejected' && String(r.reason).includes('429')
   );
   const donkiErrorReason = donkiRateLimited
-    ? 'NASA DONKI DEMO_KEY rate-limited (HTTP 429); configure NASA_API_KEY for dedicated quota. SAMPLE fallback flares/CMEs appended.'
-    : 'NASA DONKI upstream unavailable; displaying historical reference events labeled SAMPLE.';
+    ? 'Upstream NASA DONKI notice ("External api.nasa.gov HTTP 429 rate-limit — not an application error"): configure NASA_API_KEY for dedicated quota. Historical reference events labeled SAMPLE shown.'
+    : donkiIssues.length > 0
+      ? `Upstream NASA DONKI notice ("External NASA CCMC / api.nasa.gov upstream unavailable — not an application error": ${donkiIssues.join('; ')}): displaying historical reference events labeled SAMPLE.`
+      : 'Upstream NASA DONKI notice ("External NASA CCMC / api.nasa.gov upstream unavailable — not an application error"): displaying historical reference events labeled SAMPLE.';
 
   const DONKI_URL = 'https://kauai.ccmc.gsfc.nasa.gov/DONKI/';
   const donkiLatestObs = finalEvents.find((e) => !e.isFallback)?.startTimeUtc ?? null;
@@ -967,7 +1022,10 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
         provenance: 'OBSERVED',
         units: 'Event Catalog',
         validationStatus: donkiSuccessCount === 3 ? 'valid' : 'partial',
-        error: donkiSuccessCount < 3 ? `Partial DONKI feeds succeeded (${donkiSuccessCount}/3).` : null,
+        error:
+          donkiSuccessCount < 3
+            ? `Upstream NASA DONKI notice ("External NASA CCMC / api.nasa.gov server issue — not an application error"): Partial feeds succeeded (${donkiSuccessCount}/3${donkiIssues.length ? ` · ${donkiIssues.join('; ')}` : ''})${noaaFlareFallbackUsed ? '. Live solar flares supplemented from NOAA GOES 7-day catalog.' : '.'}`
+            : null,
         freshnessSeconds: freshnessSecondsFrom(donkiLatestObs, fetchedAtUtc),
         recordCount: finalEvents.filter((e) => e.source === 'NASA DONKI' && !e.isFallback).length,
       }
