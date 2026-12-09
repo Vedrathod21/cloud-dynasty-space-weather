@@ -38,17 +38,25 @@ export function latestKp(snapshot: any): { kp: number; provenance: string } | nu
 
 export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void {
   const env = deps.env ?? process.env;
-  let report: CatalogReport | null = null;
-  const getReport = () => (report ??= buildCatalogReport(loadApiLibrary(deps.libraryPath)));
+  let cachedCatalogPayload: { summary: Omit<CatalogReport, 'entries'>; relevant: ReturnType<typeof relevantEntries> } | null = null;
+  const getCatalogPayload = () => {
+    if (!cachedCatalogPayload) {
+      const r = buildCatalogReport(loadApiLibrary(deps.libraryPath));
+      const { entries: _all, ...summary } = r;
+      cachedCatalogPayload = { summary, relevant: relevantEntries(r) };
+    }
+    return cachedCatalogPayload;
+  };
   const limit: Handler = deps.limiter ?? ((_req, _res, next) => next && next());
 
   app.get('/api/models', (req, res) => {
     const task = TASKS.includes(req.query?.task) ? (req.query.task as ModelTask) : undefined;
     const hasGpu = req.query?.hasGpu === 'true';
     const memoryGb = Math.min(Math.max(Number(req.query?.memoryGb) || 8, 1), 1024);
+    const models = listModels({ task, includeUnverified: req.query?.includeUnverified === 'true' });
     res.json({
       count: listModels({ task }).length,
-      models: listModels({ task, includeUnverified: req.query?.includeUnverified === 'true' }).map((m) => ({ ...m, estMemoryGb: estimateMemoryGb(m.paramsB) })),
+      models: models.map((m) => ({ ...m, estMemoryGb: estimateMemoryGb(m.paramsB) })),
       recommendation: recommendModel(task ?? 'explain', { hasGpu, memoryGb }),
       localRuntimeConfigured: resolveLocalConfigSafe(env) !== null,
       note: 'No benchmark figures are bundled. Measure latency on your own host.',
@@ -57,9 +65,7 @@ export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void 
 
   app.get('/api/api-catalog', (_req, res) => {
     try {
-      const r = getReport();
-      const { entries: _all, ...summary } = r;
-      res.json({ summary, relevant: relevantEntries(r) });
+      res.json(getCatalogPayload());
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'catalog unavailable' });
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bell, BellRing, Download, RefreshCw, WifiOff } from 'lucide-react';
 import { SUN_EARTH_DIAGRAM_SVG } from './data/brandAssets';
 import { ObservatoryCharts } from './components/ObservatoryCharts';
@@ -15,6 +15,8 @@ import type {
   SolarEvent,
   SpaceWeatherSnapshot,
 } from './types/spaceWeather';
+
+const SUN_EARTH_DIAGRAM_URI = `data:image/svg+xml;utf8,${encodeURIComponent(SUN_EARTH_DIAGRAM_SVG)}`;
 
 function scaleToneClasses(level: number, provenance: string): string {
   if (provenance === 'UNAVAILABLE') return 'text-[#929CAB]';
@@ -45,8 +47,6 @@ export default function App() {
 
   const [manifest, setManifest] = useState<PackageManifest | null>(null);
   const [manifestError, setManifestError] = useState<string | null>(null);
-
-  const [scrollProgress, setScrollProgress] = useState(0);
 
   // Optional Enhancement: User Alert Level Notification Preferences (R / S / G thresholds)
   const [showAlertPrefs, setShowAlertPrefs] = useState(false);
@@ -85,17 +85,30 @@ export default function App() {
   const snapshotRef = useRef<SpaceWeatherSnapshot | null>(null);
   const inFlightRef = useRef(false);
   const telemetryAbortRef = useRef<AbortController | null>(null);
+  const explainAbortRef = useRef<AbortController | null>(null);
+  const scrollBarRef = useRef<HTMLDivElement | null>(null);
   const hasAutoExplainedRef = useRef(false);
 
   useEffect(() => {
-    const onScroll = () => {
+    let rafId = 0;
+    const updateBar = () => {
+      rafId = 0;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      if (docHeight > 0) {
-        setScrollProgress(Math.min(100, Math.round((window.scrollY / docHeight) * 100)));
+      const ratio = docHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / docHeight)) : 0;
+      if (scrollBarRef.current) {
+        scrollBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
+    };
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateBar);
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -116,6 +129,10 @@ export default function App() {
       audienceLevel: 'beginner' | 'intermediate' | 'advanced';
       providerPreference?: AiProviderPreference;
     }) => {
+      explainAbortRef.current?.abort();
+      const controller = new AbortController();
+      explainAbortRef.current = controller;
+
       setLoadingExplanation(true);
       setExplanationError(null);
       try {
@@ -123,6 +140,7 @@ export default function App() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(params),
+          signal: controller.signal,
         });
         const data = await res.json();
         if (!res.ok) {
@@ -130,9 +148,12 @@ export default function App() {
         }
         setExplanation(data as ExplanationResponse);
       } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         setExplanationError(err instanceof Error ? err.message : 'Unable to retrieve briefing');
       } finally {
-        setLoadingExplanation(false);
+        if (explainAbortRef.current === controller) {
+          setLoadingExplanation(false);
+        }
       }
     },
     []
@@ -195,17 +216,23 @@ export default function App() {
   );
 
   useEffect(() => {
+    const manifestAbort = new AbortController();
     fetchTelemetry(false);
-    fetch('/api/package/manifest')
+    fetch('/api/package/manifest', { signal: manifestAbort.signal })
       .then((r) => r.json())
       .then((data) => {
         if (data.error) setManifestError(data.error);
         else setManifest(data as PackageManifest);
       })
-      .catch(() => setManifestError('Unable to load Cloud Dynasty package manifest.'));
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setManifestError('Unable to load Cloud Dynasty package manifest.');
+      });
 
     return () => {
       telemetryAbortRef.current?.abort();
+      explainAbortRef.current?.abort();
+      manifestAbort.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -236,19 +263,20 @@ export default function App() {
     ? [snapshot.scales.r, snapshot.scales.s, snapshot.scales.g]
     : [];
 
-  const activeThresholdMatches = snapshot
-    ? [
-        alertPrefs.rMin > 0 && snapshot.scales.r.level >= alertPrefs.rMin
-          ? `R${snapshot.scales.r.level} Radio Blackout (threshold R${alertPrefs.rMin}+)`
-          : null,
-        alertPrefs.sMin > 0 && snapshot.scales.s.level >= alertPrefs.sMin
-          ? `S${snapshot.scales.s.level} Radiation Storm (threshold S${alertPrefs.sMin}+)`
-          : null,
-        alertPrefs.gMin > 0 && snapshot.scales.g.level >= alertPrefs.gMin
-          ? `G${snapshot.scales.g.level} Geomagnetic Storm (threshold G${alertPrefs.gMin}+)`
-          : null,
-      ].filter((x): x is string => Boolean(x))
-    : [];
+  const activeThresholdMatches = useMemo(() => {
+    if (!snapshot) return [];
+    return [
+      alertPrefs.rMin > 0 && snapshot.scales.r.level >= alertPrefs.rMin
+        ? `R${snapshot.scales.r.level} Radio Blackout (threshold R${alertPrefs.rMin}+)`
+        : null,
+      alertPrefs.sMin > 0 && snapshot.scales.s.level >= alertPrefs.sMin
+        ? `S${snapshot.scales.s.level} Radiation Storm (threshold S${alertPrefs.sMin}+)`
+        : null,
+      alertPrefs.gMin > 0 && snapshot.scales.g.level >= alertPrefs.gMin
+        ? `G${snapshot.scales.g.level} Geomagnetic Storm (threshold G${alertPrefs.gMin}+)`
+        : null,
+    ].filter((x): x is string => Boolean(x));
+  }, [snapshot, alertPrefs.rMin, alertPrefs.sMin, alertPrefs.gMin]);
 
   useEffect(() => {
     if (!alertPrefs.desktopEnabled || activeThresholdMatches.length === 0) return;
@@ -332,8 +360,9 @@ export default function App() {
         </div>
         <div className="h-[2px] w-full bg-[#252F3D]/50">
           <div
+            ref={scrollBarRef}
             className="h-full bg-gradient-to-r from-[#315D91] via-[#C8A96B] to-[#F4F3EF] transition-transform duration-150 origin-left"
-            style={{ transform: `scaleX(${scrollProgress / 100})` }}
+            style={{ transform: 'scaleX(0)' }}
           />
         </div>
       </header>
@@ -377,7 +406,7 @@ export default function App() {
 
             <div className="lg:col-span-6 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-4 flex flex-col justify-between">
               <img
-                src={`data:image/svg+xml;utf8,${encodeURIComponent(SUN_EARTH_DIAGRAM_SVG)}`}
+                src={SUN_EARTH_DIAGRAM_URI}
                 alt="Sun-Earth Magnetosphere and L1 Solar Wind Monitor Diagram"
                 className="w-full h-auto rounded-[10px]"
                 referrerPolicy="no-referrer"

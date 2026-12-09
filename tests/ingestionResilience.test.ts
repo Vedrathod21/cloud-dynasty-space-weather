@@ -153,3 +153,32 @@ test('Ingestion resilience: partial failure and stale timestamps accurately repo
   assert.equal(snap.latestSolarWind?.provenance, 'STALE', 'Series point provenance must reflect STALE cutoff');
   assert.equal(snap.datasets.noaaXray.provenance, 'UNAVAILABLE', 'Failed feed must remain UNAVAILABLE, never OBSERVED');
 });
+
+test('Ingestion resilience: concurrent callers coalesce into a single upstream fetch batch', async () => {
+  let fetchCalls = 0;
+  const recentIso = new Date(Date.now() - 60_000).toISOString();
+
+  globalThis.fetch = async (input) => {
+    fetchCalls += 1;
+    await new Promise((r) => setTimeout(r, 30));
+    const url = String(input);
+    if (url.includes('noaa-scales.json')) {
+      return jsonResponse({ '0': { DateStamp: recentIso.slice(0, 10), TimeStamp: recentIso.slice(11, 19), R: { Scale: '0' }, S: { Scale: '0' }, G: { Scale: '0' } } });
+    }
+    if (url.includes('noaa-planetary-k-index.json')) {
+      return jsonResponse([{ time_tag: recentIso, kp_index: 2.0 }]);
+    }
+    return jsonResponse([]);
+  };
+
+  const results = await Promise.all([
+    getSpaceWeatherSnapshot(false),
+    getSpaceWeatherSnapshot(false),
+    getSpaceWeatherSnapshot(false),
+    getSpaceWeatherSnapshot(false),
+  ]);
+
+  assert.equal(fetchCalls, 10, '4 concurrent cold callers must trigger exactly 1 batch of 10 upstream feeds');
+  assert.equal(results[0].fetchedAtUtc, results[3].fetchedAtUtc);
+});
+

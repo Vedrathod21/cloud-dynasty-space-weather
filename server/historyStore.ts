@@ -171,12 +171,19 @@ export function pruneHistoryRetention(retentionDays?: number): void {
   const cutoffIso = new Date(Date.now() - days * 86400 * 1000).toISOString();
   const eventsCutoffIso = new Date(Date.now() - Math.max(days, 365) * 86400 * 1000).toISOString();
   try {
+    db.exec('BEGIN IMMEDIATE;');
     db.prepare('DELETE FROM solar_wind_history WHERE timestamp_utc < ?').run(cutoffIso);
     db.prepare('DELETE FROM kp_history WHERE timestamp_utc < ?').run(cutoffIso);
     db.prepare('DELETE FROM goes_xray_history WHERE timestamp_utc < ?').run(cutoffIso);
     db.prepare('DELETE FROM goes_proton_history WHERE timestamp_utc < ?').run(cutoffIso);
     db.prepare('DELETE FROM solar_events_history WHERE start_time_utc < ?').run(eventsCutoffIso);
+    db.exec('COMMIT;');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK;');
+    } catch {
+      // ignore rollback errors
+    }
     console.error('History retention pruning failed:', err);
   }
 }

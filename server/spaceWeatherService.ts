@@ -20,13 +20,18 @@ import {
 import { getHistorySummary, persistObservedSnapshot, pruneHistoryRetention } from './historyStore.js';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 
 let cachedSnapshot: SpaceWeatherSnapshot | null = null;
 let cachedAtMs = 0;
+let lastPrunedAtMs = 0;
+let inFlightSnapshotPromise: Promise<SpaceWeatherSnapshot> | null = null;
 
 export function resetSpaceWeatherCache(): void {
   cachedSnapshot = null;
   cachedAtMs = 0;
+  lastPrunedAtMs = 0;
+  inFlightSnapshotPromise = null;
 }
 
 function scaleLabel(category: ScaleCategory, level: number): string {
@@ -316,6 +321,17 @@ export async function getSpaceWeatherSnapshot(forceRefresh = false): Promise<Spa
     };
   }
 
+  if (inFlightSnapshotPromise) {
+    return inFlightSnapshotPromise;
+  }
+
+  inFlightSnapshotPromise = fetchAndBuildSnapshot().finally(() => {
+    inFlightSnapshotPromise = null;
+  });
+  return inFlightSnapshotPromise;
+}
+
+async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
   const fetchedAtUtc = new Date().toISOString();
   const nasaKey = process.env.NASA_API_KEY || 'DEMO_KEY';
   const startDate = isoDateDaysAgo(21);
@@ -399,7 +415,8 @@ export async function getSpaceWeatherSnapshot(forceRefresh = false): Promise<Spa
 
   if (scalesRes.status === 'fulfilled' && scalesRes.value.data?.['0']) {
     const curr = scalesRes.value.data['0'];
-    const rawStamp = curr.DateStamp && curr.TimeStamp ? `${curr.DateStamp}T${curr.TimeStamp}Z` : fetchedAtUtc;
+    const rawTime = typeof curr.TimeStamp === 'string' ? curr.TimeStamp.replace(/Z$/i, '') : '';
+    const rawStamp = curr.DateStamp && rawTime ? `${curr.DateStamp}T${rawTime}Z` : fetchedAtUtc;
     const obsIso = normalizeUtcIso(rawStamp) ?? fetchedAtUtc;
     const rLevel = parseInt(curr.R?.Scale ?? '0', 10) || 0;
     const sLevel = parseInt(curr.S?.Scale ?? '0', 10) || 0;
@@ -873,10 +890,12 @@ export async function getSpaceWeatherSnapshot(forceRefresh = false): Promise<Spa
     .sort((a, b) => Date.parse(b.startTimeUtc) - Date.parse(a.startTimeUtc))
     .slice(0, 24);
 
-  const donkiErrorReason =
-    flrRes.status === 'rejected' && String(flrRes.reason).includes('429')
-      ? 'NASA DONKI DEMO_KEY rate-limited (HTTP 429); configure NASA_API_KEY for dedicated quota. SAMPLE fallback flares/CMEs appended.'
-      : 'NASA DONKI upstream unavailable; displaying historical reference events labeled SAMPLE.';
+  const donkiRateLimited = [flrRes, cmeRes, gstRes].some(
+    (r) => r.status === 'rejected' && String(r.reason).includes('429')
+  );
+  const donkiErrorReason = donkiRateLimited
+    ? 'NASA DONKI DEMO_KEY rate-limited (HTTP 429); configure NASA_API_KEY for dedicated quota. SAMPLE fallback flares/CMEs appended.'
+    : 'NASA DONKI upstream unavailable; displaying historical reference events labeled SAMPLE.';
 
   const DONKI_URL = 'https://kauai.ccmc.gsfc.nasa.gov/DONKI/';
   const donkiLatestObs = finalEvents.find((e) => !e.isFallback)?.startTimeUtc ?? null;
@@ -943,7 +962,11 @@ export async function getSpaceWeatherSnapshot(forceRefresh = false): Promise<Spa
   };
 
   persistObservedSnapshot(snapshot);
-  pruneHistoryRetention();
+  const nowMs = Date.now();
+  if (nowMs - lastPrunedAtMs >= PRUNE_INTERVAL_MS) {
+    pruneHistoryRetention();
+    lastPrunedAtMs = nowMs;
+  }
   snapshot.historySummary = getHistorySummary();
 
   cachedSnapshot = snapshot;

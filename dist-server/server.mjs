@@ -279,12 +279,18 @@ function pruneHistoryRetention(retentionDays) {
   const cutoffIso = new Date(Date.now() - days * 86400 * 1e3).toISOString();
   const eventsCutoffIso = new Date(Date.now() - Math.max(days, 365) * 86400 * 1e3).toISOString();
   try {
+    db.exec("BEGIN IMMEDIATE;");
     db.prepare("DELETE FROM solar_wind_history WHERE timestamp_utc < ?").run(cutoffIso);
     db.prepare("DELETE FROM kp_history WHERE timestamp_utc < ?").run(cutoffIso);
     db.prepare("DELETE FROM goes_xray_history WHERE timestamp_utc < ?").run(cutoffIso);
     db.prepare("DELETE FROM goes_proton_history WHERE timestamp_utc < ?").run(cutoffIso);
     db.prepare("DELETE FROM solar_events_history WHERE start_time_utc < ?").run(eventsCutoffIso);
+    db.exec("COMMIT;");
   } catch (err) {
+    try {
+      db.exec("ROLLBACK;");
+    } catch {
+    }
     console.error("History retention pruning failed:", err);
   }
 }
@@ -425,8 +431,11 @@ function closeHistoryStore() {
 
 // server/spaceWeatherService.ts
 var CACHE_TTL_MS = 5 * 60 * 1e3;
+var PRUNE_INTERVAL_MS = 60 * 60 * 1e3;
 var cachedSnapshot = null;
 var cachedAtMs = 0;
+var lastPrunedAtMs = 0;
+var inFlightSnapshotPromise = null;
 function scaleLabel(category, level) {
   const names = {
     0: "Quiet / None",
@@ -669,6 +678,15 @@ async function getSpaceWeatherSnapshot(forceRefresh = false) {
       dataFreshnessStatus: cachedSnapshot.dataFreshnessStatus === "fallback" ? "fallback" : "cached"
     };
   }
+  if (inFlightSnapshotPromise) {
+    return inFlightSnapshotPromise;
+  }
+  inFlightSnapshotPromise = fetchAndBuildSnapshot().finally(() => {
+    inFlightSnapshotPromise = null;
+  });
+  return inFlightSnapshotPromise;
+}
+async function fetchAndBuildSnapshot() {
   const fetchedAtUtc = (/* @__PURE__ */ new Date()).toISOString();
   const nasaKey = process.env.NASA_API_KEY || "DEMO_KEY";
   const startDate = isoDateDaysAgo(21);
@@ -748,7 +766,8 @@ async function getSpaceWeatherSnapshot(forceRefresh = false) {
   };
   if (scalesRes.status === "fulfilled" && scalesRes.value.data?.["0"]) {
     const curr = scalesRes.value.data["0"];
-    const rawStamp = curr.DateStamp && curr.TimeStamp ? `${curr.DateStamp}T${curr.TimeStamp}Z` : fetchedAtUtc;
+    const rawTime = typeof curr.TimeStamp === "string" ? curr.TimeStamp.replace(/Z$/i, "") : "";
+    const rawStamp = curr.DateStamp && rawTime ? `${curr.DateStamp}T${rawTime}Z` : fetchedAtUtc;
     const obsIso = normalizeUtcIso(rawStamp) ?? fetchedAtUtc;
     const rLevel = parseInt(curr.R?.Scale ?? "0", 10) || 0;
     const sLevel = parseInt(curr.S?.Scale ?? "0", 10) || 0;
@@ -1177,7 +1196,10 @@ async function getSpaceWeatherSnapshot(forceRefresh = false) {
     seenIds.add(ev.id);
     return true;
   }).sort((a, b) => Date.parse(b.startTimeUtc) - Date.parse(a.startTimeUtc)).slice(0, 24);
-  const donkiErrorReason = flrRes.status === "rejected" && String(flrRes.reason).includes("429") ? "NASA DONKI DEMO_KEY rate-limited (HTTP 429); configure NASA_API_KEY for dedicated quota. SAMPLE fallback flares/CMEs appended." : "NASA DONKI upstream unavailable; displaying historical reference events labeled SAMPLE.";
+  const donkiRateLimited = [flrRes, cmeRes, gstRes].some(
+    (r) => r.status === "rejected" && String(r.reason).includes("429")
+  );
+  const donkiErrorReason = donkiRateLimited ? "NASA DONKI DEMO_KEY rate-limited (HTTP 429); configure NASA_API_KEY for dedicated quota. SAMPLE fallback flares/CMEs appended." : "NASA DONKI upstream unavailable; displaying historical reference events labeled SAMPLE.";
   const DONKI_URL = "https://kauai.ccmc.gsfc.nasa.gov/DONKI/";
   const donkiLatestObs = finalEvents.find((e) => !e.isFallback)?.startTimeUtc ?? null;
   const donkiHealth = donkiEventsOk ? {
@@ -1236,7 +1258,11 @@ async function getSpaceWeatherSnapshot(forceRefresh = false) {
     analytics: computeAnalytics(finalEvents, kpSeries, fetchedAtUtc)
   };
   persistObservedSnapshot(snapshot);
-  pruneHistoryRetention();
+  const nowMs = Date.now();
+  if (nowMs - lastPrunedAtMs >= PRUNE_INTERVAL_MS) {
+    pruneHistoryRetention();
+    lastPrunedAtMs = nowMs;
+  }
   snapshot.historySummary = getHistorySummary();
   cachedSnapshot = snapshot;
   cachedAtMs = Date.now();
@@ -1328,7 +1354,31 @@ var TECH_IMPACT_PROPERTIES = {
 var CACHE_TTL_MS2 = 3e5;
 var MAX_CACHE_ENTRIES = 100;
 var explanationCache = /* @__PURE__ */ new Map();
+var inFlightExplanations = /* @__PURE__ */ new Map();
 var cooldownUntilMs = /* @__PURE__ */ new Map();
+var cachedAiClient = null;
+function getGeminiClient(apiKey) {
+  if (cachedAiClient && cachedAiClient.apiKey === apiKey) {
+    return cachedAiClient.client;
+  }
+  const client = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { "User-Agent": "aistudio-build" } }
+  });
+  cachedAiClient = { apiKey, client };
+  return client;
+}
+function setBoundedCache(key, value) {
+  const now = Date.now();
+  for (const [k, entry] of explanationCache) {
+    if (entry.expiresAtMs <= now) explanationCache.delete(k);
+  }
+  if (explanationCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = explanationCache.keys().next().value;
+    if (oldestKey) explanationCache.delete(oldestKey);
+  }
+  explanationCache.set(key, { expiresAtMs: now + CACHE_TTL_MS2, value });
+}
 function isTargetCoolingDown(key) {
   const until = cooldownUntilMs.get(key);
   if (!until) return false;
@@ -1612,6 +1662,42 @@ async function generateSpaceWeatherExplanation(params) {
       latencyMs: Date.now() - startedAt
     };
   }
+  const canCoalesce = !geminiRunner && fetchImpl === fetch;
+  if (canCoalesce) {
+    const existing = inFlightExplanations.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+  }
+  const runPromise = executeExplanation({
+    event,
+    snapshot,
+    question,
+    audienceLevel,
+    providerPreference,
+    fetchImpl,
+    geminiRunner,
+    cacheKey,
+    startedAt
+  });
+  if (canCoalesce) {
+    inFlightExplanations.set(cacheKey, runPromise);
+    runPromise.finally(() => inFlightExplanations.delete(cacheKey));
+  }
+  return runPromise;
+}
+async function executeExplanation(params) {
+  const {
+    event,
+    snapshot,
+    question,
+    audienceLevel,
+    providerPreference,
+    fetchImpl,
+    geminiRunner,
+    cacheKey,
+    startedAt
+  } = params;
   const compactContext = buildCompactContext(event, snapshot, question, audienceLevel);
   const prompt = `Generate a grounded ${audienceLevel}-level space-weather briefing JSON from this telemetry:
 ${JSON.stringify(compactContext)}`;
@@ -1626,10 +1712,7 @@ ${JSON.stringify(compactContext)}`;
   }
   const hasValidGeminiKey = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
   if (allowGemini && modelResolution.valid && (hasValidGeminiKey || geminiRunner) && !isTargetCoolingDown("provider:gemini")) {
-    const ai = geminiRunner ? null : new GoogleGenAI({
-      apiKey: geminiKey,
-      httpOptions: { headers: { "User-Agent": "aistudio-build" } }
-    });
+    const ai = geminiRunner ? null : getGeminiClient(geminiKey);
     const candidates = buildGeminiCandidateList(modelResolution.model);
     for (const candidateModel of candidates) {
       const targetKey = `gemini:${candidateModel}`;
@@ -1643,41 +1726,46 @@ ${JSON.stringify(compactContext)}`;
         if (geminiRunner) {
           parsed = await geminiRunner(candidateModel, prompt, thinkingLevel);
         } else if (ai) {
-          const response = await Promise.race([
-            ai.models.generateContent({
-              model: candidateModel,
-              contents: prompt,
-              config: {
-                systemInstruction: SYSTEM_INSTRUCTION,
-                responseMimeType: "application/json",
-                ...thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {},
-                responseSchema: {
-                  type: Type.OBJECT,
-                  properties: {
-                    eventTitle: { type: Type.STRING },
-                    plainLanguageSummary: { type: Type.STRING },
-                    scientificMechanism: { type: Type.STRING },
-                    observedVsForecast: { type: Type.STRING },
-                    technologyImpacts: {
-                      type: Type.OBJECT,
-                      properties: {
-                        hfRadio: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
-                        gpsGnss: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
-                        satelliteOps: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
-                        powerGrid: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES }
-                      }
-                    },
-                    uncertaintyAndLimits: { type: Type.STRING },
-                    sourcesCited: { type: Type.ARRAY, items: { type: Type.STRING } }
+          let timeoutHandle;
+          try {
+            const response = await Promise.race([
+              ai.models.generateContent({
+                model: candidateModel,
+                contents: prompt,
+                config: {
+                  systemInstruction: SYSTEM_INSTRUCTION,
+                  responseMimeType: "application/json",
+                  ...thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {},
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      eventTitle: { type: Type.STRING },
+                      plainLanguageSummary: { type: Type.STRING },
+                      scientificMechanism: { type: Type.STRING },
+                      observedVsForecast: { type: Type.STRING },
+                      technologyImpacts: {
+                        type: Type.OBJECT,
+                        properties: {
+                          hfRadio: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                          gpsGnss: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                          satelliteOps: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                          powerGrid: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES }
+                        }
+                      },
+                      uncertaintyAndLimits: { type: Type.STRING },
+                      sourcesCited: { type: Type.ARRAY, items: { type: Type.STRING } }
+                    }
                   }
                 }
-              }
-            }),
-            new Promise(
-              (_, reject) => setTimeout(() => reject(new Error("Timeout after 9000ms")), 9e3)
-            )
-          ]);
-          parsed = JSON.parse(extractJsonObjectText(response.text ?? "{}"));
+              }),
+              new Promise((_, reject) => {
+                timeoutHandle = setTimeout(() => reject(new Error("Timeout after 9000ms")), 9e3);
+              })
+            ]);
+            parsed = JSON.parse(extractJsonObjectText(response.text ?? "{}"));
+          } finally {
+            if (timeoutHandle) clearTimeout(timeoutHandle);
+          }
         }
         if (!validateAiPayload(parsed)) {
           throw new Error("Schema validation failed");
@@ -1699,11 +1787,7 @@ ${JSON.stringify(compactContext)}`;
           uncertaintyAndLimits: parsed.uncertaintyAndLimits,
           sourcesCited: Array.isArray(parsed.sourcesCited) && parsed.sourcesCited.length > 0 ? parsed.sourcesCited : ["NASA CCMC DONKI", "NOAA Space Weather Prediction Center"]
         };
-        if (explanationCache.size >= MAX_CACHE_ENTRIES) {
-          const oldestKey = explanationCache.keys().next().value;
-          if (oldestKey) explanationCache.delete(oldestKey);
-        }
-        explanationCache.set(cacheKey, { expiresAtMs: Date.now() + CACHE_TTL_MS2, value: result });
+        setBoundedCache(cacheKey, result);
         return result;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Gemini call error";
@@ -1789,11 +1873,7 @@ ${JSON.stringify(compactContext)}`;
         uncertaintyAndLimits: parsed.uncertaintyAndLimits,
         sourcesCited: Array.isArray(parsed.sourcesCited) && parsed.sourcesCited.length > 0 ? parsed.sourcesCited : ["NASA CCMC DONKI", "NOAA Space Weather Prediction Center"]
       };
-      if (explanationCache.size >= MAX_CACHE_ENTRIES) {
-        const oldestKey = explanationCache.keys().next().value;
-        if (oldestKey) explanationCache.delete(oldestKey);
-      }
-      explanationCache.set(cacheKey, { expiresAtMs: Date.now() + CACHE_TTL_MS2, value: result });
+      setBoundedCache(cacheKey, result);
       return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "OpenAI-compatible request error";
@@ -2207,7 +2287,6 @@ var TWELVE_TEAMS_SUMMARY = [
 var SOURCE_FILES_ALLOWLIST = [
   // Root configuration & build files
   { relPath: "package.json", category: "App Root & Build", description: "Node/TypeScript dependency manifest & run/test/build scripts" },
-  { relPath: "bun.lock", category: "App Root & Build", description: "Authoritative deterministic dependency lockfile" },
   { relPath: "index.html", category: "App Root & Build", description: "SPA HTML entry point with Cloud Dynasty typography & metadata" },
   { relPath: "tsconfig.json", category: "App Root & Build", description: "TypeScript compiler configuration" },
   { relPath: "vite.config.ts", category: "App Root & Build", description: "Vite 8 + Tailwind v4 + React build configuration" },
@@ -2215,8 +2294,8 @@ var SOURCE_FILES_ALLOWLIST = [
   { relPath: ".env.example", category: "App Root & Build", description: "Environment variable template (no private secrets)" },
   { relPath: ".gitignore", category: "App Root & Build", description: "Git exclusion configuration" },
   { relPath: "Dockerfile", category: "DevOps & CI/CD", description: "Production multi-stage container build running compiled dist-server/server.mjs" },
-  { relPath: ".github/workflows/ci-cd.yml", category: "DevOps & CI/CD", description: "GitHub Actions CI/CD running frozen bun install, tests, lint, build & Python parity check" },
   { relPath: "migrations/001_initial_schema.sql", category: "Database & Persistence", description: "SQLite schema migration for historical telemetry, events & ingestion audit logs" },
+  { relPath: "data/api-library-2026-12-08.json", category: "Database & Persistence", description: "Curated external API library catalog used by /api/api-catalog" },
   // Engineering Governance & Evidence Docs
   { relPath: "IMPLEMENTATION_TRACKER.md", category: "Engineering Docs", description: "Persistent multi-phase implementation & verification tracker" },
   { relPath: "ARCHITECTURE_DECISIONS.md", category: "Engineering Docs", description: "Architecture Decision Records (ADRs) covering dual runtime, SQLite, containers & provenance" },
@@ -2242,6 +2321,11 @@ var SOURCE_FILES_ALLOWLIST = [
   { relPath: "server/spaceWeatherService.ts", category: "Backend (Node/TS)", description: "6-feed NOAA SWPC/GOES & NASA DONKI ETL pipeline with retries & strict provenance" },
   { relPath: "server/geminiExplainer.ts", category: "Backend (Node/TS)", description: "Multi-model Gemini + OpenAI-free router with cache, cooldowns & verified fallback" },
   { relPath: "server/logicDesignEngine.ts", category: "Team 13 \xB7 Digital Logic & RTL", description: "Formal Boolean alert gates, 5-state FSM & TMR majority voter engine" },
+  { relPath: "server/apiCatalog.ts", category: "Backend (Node/TS)", description: "External API library catalog classifier and relevance filter" },
+  { relPath: "server/auroraConditions.ts", category: "Backend (Node/TS)", description: "Kp auroral boundary heuristic and Open-Meteo cloud cover evaluator" },
+  { relPath: "server/catalogRoutes.ts", category: "Backend (Node/TS)", description: "Express route registration for models, catalog, aurora, and local LLM" },
+  { relPath: "server/localLlmClient.ts", category: "Backend (Node/TS)", description: "SSRF-guarded local OpenAI-compatible open-weight LLM client" },
+  { relPath: "server/modelRegistry.ts", category: "Backend (Node/TS)", description: "Verified open-weight model registry and host-memory recommender" },
   { relPath: "server/packageBuilder.ts", category: "Backend (Node/TS)", description: "Reproducible ZIP archive & manifest builder" },
   { relPath: "server/buildPackageCli.ts", category: "Backend (Node/TS)", description: "CLI build script pre-generating deliverable ZIP & manifest for production containers" },
   // Frontend React + TypeScript Source
@@ -2276,7 +2360,13 @@ var SOURCE_FILES_ALLOWLIST = [
   { relPath: "tests/aiEvaluation.test.ts", category: "Tests", description: "13-scenario Responsible AI evaluation & payload schema test suite" },
   { relPath: "tests/apiIntegration.test.ts", category: "Tests", description: "Real HTTP integration, CORS, rate-limit & compiled production startup tests" },
   { relPath: "tests/spaceWeather.test.ts", category: "Tests", description: "Automated Node/tsx tests for 6-feed ETL normalization & AI impact contract" },
-  { relPath: "tests/packageIntegrity.test.ts", category: "Tests", description: "Automated ZIP reproducibility & secret-hygiene verification test" }
+  { relPath: "tests/packageIntegrity.test.ts", category: "Tests", description: "Automated ZIP reproducibility & secret-hygiene verification test" },
+  { relPath: "tests/apiCatalog.test.ts", category: "Tests", description: "API catalog normalization and relevance classification tests" },
+  { relPath: "tests/auroraConditions.test.ts", category: "Tests", description: "Aurora viewing heuristic and coordinate validation tests" },
+  { relPath: "tests/e2eIntegration.test.ts", category: "Tests", description: "End-to-end telemetry, logic, catalog, aurora, and local LLM HTTP tests" },
+  { relPath: "tests/localLlmClient.test.ts", category: "Tests", description: "Local LLM SSRF, reasoning-tag stripping, and Kp grounding guard tests" },
+  { relPath: "tests/modelRegistry.test.ts", category: "Tests", description: "Open-weight model registry and hardware recommendation tests" },
+  { relPath: "tests/noaaSchemaContract.test.ts", category: "Tests", description: "Real NOAA 2026 JSON schema and sentinel contract tests" }
 ];
 function readWorkspaceSourceFiles() {
   const rootDir = path2.resolve(process.cwd());
@@ -2590,7 +2680,7 @@ All 12 Teams coordinate end-to-end across science, ETL, backend APIs, responsibl
 \`\`\`bash
 cp .env.example .env
 # Optional: set GEMINI_API_KEY and NASA_API_KEY in .env
-bun install --frozen-lockfile
+npm install
 npm run lint
 npm test
 npm run build
@@ -2648,6 +2738,7 @@ docker run -p 3000:3000 -e GEMINI_API_KEY=your_key cloud-dynasty-space-weather
 }
 var cachedZipBuffer = null;
 var cachedManifest = null;
+var inFlightPackagePromise = null;
 async function buildDeliverablePackage() {
   const sourceEntries = readWorkspaceSourceFiles();
   const docEntries = buildArchitectureDocsEntries();
@@ -2672,7 +2763,7 @@ async function buildDeliverablePackage() {
   const buffer = await zip.generateAsync({
     type: "nodebuffer",
     compression: "DEFLATE",
-    compressionOptions: { level: 9 }
+    compressionOptions: { level: 6 }
   });
   const outputDir = path2.resolve(process.cwd(), "public", "downloads");
   fs2.mkdirSync(outputDir, { recursive: true });
@@ -2710,8 +2801,13 @@ async function getDeliverablePackage() {
       return { buffer: cachedZipBuffer, manifest: cachedManifest };
     }
   }
-  const built = await buildDeliverablePackage();
-  return { buffer: built.buffer, manifest: built.manifest };
+  if (inFlightPackagePromise) {
+    return inFlightPackagePromise;
+  }
+  inFlightPackagePromise = buildDeliverablePackage().then((built) => ({ buffer: built.buffer, manifest: built.manifest })).finally(() => {
+    inFlightPackagePromise = null;
+  });
+  return inFlightPackagePromise;
 }
 
 // server/logicDesignEngine.ts
@@ -2935,7 +3031,18 @@ function assessSky(cloudPct) {
   if (cloudPct <= 70) return "partly-cloudy";
   return "overcast";
 }
+var CLOUD_CACHE_TTL_MS = 5 * 60 * 1e3;
+var MAX_CLOUD_CACHE_ENTRIES = 128;
+var cloudCoverCache = /* @__PURE__ */ new Map();
 async function fetchCloudCoverPct(lat, lon, fetchImpl = fetch, baseUrl = OPEN_METEO_URL, timeoutMs = 8e3) {
+  const useCache = fetchImpl === fetch && baseUrl === OPEN_METEO_URL;
+  const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  if (useCache) {
+    const cached = cloudCoverCache.get(cacheKey);
+    if (cached && cached.expiresAtMs > Date.now()) {
+      return cached.value;
+    }
+  }
   const url = `${baseUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=cloud_cover&timezone=UTC`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -2944,7 +3051,15 @@ async function fetchCloudCoverPct(lat, lon, fetchImpl = fetch, baseUrl = OPEN_ME
     if (!res.ok) return null;
     const body = await res.json();
     const v = body?.current?.cloud_cover;
-    return typeof v === "number" && v >= 0 && v <= 100 ? v : null;
+    const pct = typeof v === "number" && v >= 0 && v <= 100 ? v : null;
+    if (useCache && pct !== null) {
+      if (cloudCoverCache.size >= MAX_CLOUD_CACHE_ENTRIES) {
+        const oldestKey = cloudCoverCache.keys().next().value;
+        if (oldestKey) cloudCoverCache.delete(oldestKey);
+      }
+      cloudCoverCache.set(cacheKey, { expiresAtMs: Date.now() + CLOUD_CACHE_TTL_MS, value: pct });
+    }
+    return pct;
   } catch {
     return null;
   } finally {
@@ -3082,16 +3197,24 @@ function latestKp(snapshot) {
 }
 function registerCatalogRoutes(app, deps) {
   const env = deps.env ?? process.env;
-  let report = null;
-  const getReport = () => report ??= buildCatalogReport(loadApiLibrary(deps.libraryPath));
+  let cachedCatalogPayload = null;
+  const getCatalogPayload = () => {
+    if (!cachedCatalogPayload) {
+      const r = buildCatalogReport(loadApiLibrary(deps.libraryPath));
+      const { entries: _all, ...summary } = r;
+      cachedCatalogPayload = { summary, relevant: relevantEntries(r) };
+    }
+    return cachedCatalogPayload;
+  };
   const limit = deps.limiter ?? ((_req, _res, next) => next && next());
   app.get("/api/models", (req, res) => {
     const task = TASKS.includes(req.query?.task) ? req.query.task : void 0;
     const hasGpu = req.query?.hasGpu === "true";
     const memoryGb = Math.min(Math.max(Number(req.query?.memoryGb) || 8, 1), 1024);
+    const models = listModels({ task, includeUnverified: req.query?.includeUnverified === "true" });
     res.json({
       count: listModels({ task }).length,
-      models: listModels({ task, includeUnverified: req.query?.includeUnverified === "true" }).map((m) => ({ ...m, estMemoryGb: estimateMemoryGb(m.paramsB) })),
+      models: models.map((m) => ({ ...m, estMemoryGb: estimateMemoryGb(m.paramsB) })),
       recommendation: recommendModel(task ?? "explain", { hasGpu, memoryGb }),
       localRuntimeConfigured: resolveLocalConfigSafe(env) !== null,
       note: "No benchmark figures are bundled. Measure latency on your own host."
@@ -3099,9 +3222,7 @@ function registerCatalogRoutes(app, deps) {
   });
   app.get("/api/api-catalog", (_req, res) => {
     try {
-      const r = getReport();
-      const { entries: _all, ...summary } = r;
-      res.json({ summary, relevant: relevantEntries(r) });
+      res.json(getCatalogPayload());
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : "catalog unavailable" });
     }
@@ -3157,6 +3278,11 @@ function createRateLimiter(maxRequests, windowMs) {
   return (req, res, next) => {
     const ip = req.ip || req.socket.remoteAddress || "unknown";
     const now = Date.now();
+    if (buckets.size > 1e3) {
+      for (const [k, v] of buckets) {
+        if (now >= v.resetAtMs) buckets.delete(k);
+      }
+    }
     const entry = buckets.get(ip);
     if (!entry || now >= entry.resetAtMs) {
       buckets.set(ip, { count: 1, resetAtMs: now + windowMs });

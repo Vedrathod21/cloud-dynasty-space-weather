@@ -29,7 +29,6 @@ interface SourceAllowlistItem {
 const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   // Root configuration & build files
   { relPath: 'package.json', category: 'App Root & Build', description: 'Node/TypeScript dependency manifest & run/test/build scripts' },
-  { relPath: 'bun.lock', category: 'App Root & Build', description: 'Authoritative deterministic dependency lockfile' },
   { relPath: 'index.html', category: 'App Root & Build', description: 'SPA HTML entry point with Cloud Dynasty typography & metadata' },
   { relPath: 'tsconfig.json', category: 'App Root & Build', description: 'TypeScript compiler configuration' },
   { relPath: 'vite.config.ts', category: 'App Root & Build', description: 'Vite 8 + Tailwind v4 + React build configuration' },
@@ -37,8 +36,8 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: '.env.example', category: 'App Root & Build', description: 'Environment variable template (no private secrets)' },
   { relPath: '.gitignore', category: 'App Root & Build', description: 'Git exclusion configuration' },
   { relPath: 'Dockerfile', category: 'DevOps & CI/CD', description: 'Production multi-stage container build running compiled dist-server/server.mjs' },
-  { relPath: '.github/workflows/ci-cd.yml', category: 'DevOps & CI/CD', description: 'GitHub Actions CI/CD running frozen bun install, tests, lint, build & Python parity check' },
   { relPath: 'migrations/001_initial_schema.sql', category: 'Database & Persistence', description: 'SQLite schema migration for historical telemetry, events & ingestion audit logs' },
+  { relPath: 'data/api-library-2026-12-08.json', category: 'Database & Persistence', description: 'Curated external API library catalog used by /api/api-catalog' },
 
   // Engineering Governance & Evidence Docs
   { relPath: 'IMPLEMENTATION_TRACKER.md', category: 'Engineering Docs', description: 'Persistent multi-phase implementation & verification tracker' },
@@ -66,6 +65,11 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'server/spaceWeatherService.ts', category: 'Backend (Node/TS)', description: '6-feed NOAA SWPC/GOES & NASA DONKI ETL pipeline with retries & strict provenance' },
   { relPath: 'server/geminiExplainer.ts', category: 'Backend (Node/TS)', description: 'Multi-model Gemini + OpenAI-free router with cache, cooldowns & verified fallback' },
   { relPath: 'server/logicDesignEngine.ts', category: 'Team 13 · Digital Logic & RTL', description: 'Formal Boolean alert gates, 5-state FSM & TMR majority voter engine' },
+  { relPath: 'server/apiCatalog.ts', category: 'Backend (Node/TS)', description: 'External API library catalog classifier and relevance filter' },
+  { relPath: 'server/auroraConditions.ts', category: 'Backend (Node/TS)', description: 'Kp auroral boundary heuristic and Open-Meteo cloud cover evaluator' },
+  { relPath: 'server/catalogRoutes.ts', category: 'Backend (Node/TS)', description: 'Express route registration for models, catalog, aurora, and local LLM' },
+  { relPath: 'server/localLlmClient.ts', category: 'Backend (Node/TS)', description: 'SSRF-guarded local OpenAI-compatible open-weight LLM client' },
+  { relPath: 'server/modelRegistry.ts', category: 'Backend (Node/TS)', description: 'Verified open-weight model registry and host-memory recommender' },
   { relPath: 'server/packageBuilder.ts', category: 'Backend (Node/TS)', description: 'Reproducible ZIP archive & manifest builder' },
   { relPath: 'server/buildPackageCli.ts', category: 'Backend (Node/TS)', description: 'CLI build script pre-generating deliverable ZIP & manifest for production containers' },
 
@@ -105,6 +109,12 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'tests/apiIntegration.test.ts', category: 'Tests', description: 'Real HTTP integration, CORS, rate-limit & compiled production startup tests' },
   { relPath: 'tests/spaceWeather.test.ts', category: 'Tests', description: 'Automated Node/tsx tests for 6-feed ETL normalization & AI impact contract' },
   { relPath: 'tests/packageIntegrity.test.ts', category: 'Tests', description: 'Automated ZIP reproducibility & secret-hygiene verification test' },
+  { relPath: 'tests/apiCatalog.test.ts', category: 'Tests', description: 'API catalog normalization and relevance classification tests' },
+  { relPath: 'tests/auroraConditions.test.ts', category: 'Tests', description: 'Aurora viewing heuristic and coordinate validation tests' },
+  { relPath: 'tests/e2eIntegration.test.ts', category: 'Tests', description: 'End-to-end telemetry, logic, catalog, aurora, and local LLM HTTP tests' },
+  { relPath: 'tests/localLlmClient.test.ts', category: 'Tests', description: 'Local LLM SSRF, reasoning-tag stripping, and Kp grounding guard tests' },
+  { relPath: 'tests/modelRegistry.test.ts', category: 'Tests', description: 'Open-weight model registry and hardware recommendation tests' },
+  { relPath: 'tests/noaaSchemaContract.test.ts', category: 'Tests', description: 'Real NOAA 2026 JSON schema and sentinel contract tests' },
 ];
 
 function readWorkspaceSourceFiles(): PackageFileEntry[] {
@@ -434,7 +444,7 @@ All 12 Teams coordinate end-to-end across science, ETL, backend APIs, responsibl
 \`\`\`bash
 cp .env.example .env
 # Optional: set GEMINI_API_KEY and NASA_API_KEY in .env
-bun install --frozen-lockfile
+npm install
 npm run lint
 npm test
 npm run build
@@ -494,6 +504,7 @@ docker run -p 3000:3000 -e GEMINI_API_KEY=your_key cloud-dynasty-space-weather
 
 let cachedZipBuffer: Buffer | null = null;
 let cachedManifest: PackageManifest | null = null;
+let inFlightPackagePromise: Promise<{ buffer: Buffer; manifest: PackageManifest }> | null = null;
 
 export async function buildDeliverablePackage(): Promise<{
   buffer: Buffer;
@@ -528,7 +539,7 @@ export async function buildDeliverablePackage(): Promise<{
   const buffer = await zip.generateAsync({
     type: 'nodebuffer',
     compression: 'DEFLATE',
-    compressionOptions: { level: 9 },
+    compressionOptions: { level: 6 },
   });
 
   const outputDir = path.resolve(process.cwd(), 'public', 'downloads');
@@ -578,6 +589,15 @@ export async function getDeliverablePackage(): Promise<{
     }
   }
 
-  const built = await buildDeliverablePackage();
-  return { buffer: built.buffer, manifest: built.manifest };
+  if (inFlightPackagePromise) {
+    return inFlightPackagePromise;
+  }
+
+  inFlightPackagePromise = buildDeliverablePackage()
+    .then((built) => ({ buffer: built.buffer, manifest: built.manifest }))
+    .finally(() => {
+      inFlightPackagePromise = null;
+    });
+
+  return inFlightPackagePromise;
 }

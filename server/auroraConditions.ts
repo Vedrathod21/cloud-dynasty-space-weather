@@ -66,7 +66,20 @@ export function assessSky(cloudPct: number | null): AuroraConditions['skyAssessm
   return 'overcast';
 }
 
+const CLOUD_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CLOUD_CACHE_ENTRIES = 128;
+const cloudCoverCache = new Map<string, { expiresAtMs: number; value: number | null }>();
+
 export async function fetchCloudCoverPct(lat: number, lon: number, fetchImpl: typeof fetch = fetch, baseUrl = OPEN_METEO_URL, timeoutMs = 8000): Promise<number | null> {
+  const useCache = fetchImpl === fetch && baseUrl === OPEN_METEO_URL;
+  const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  if (useCache) {
+    const cached = cloudCoverCache.get(cacheKey);
+    if (cached && cached.expiresAtMs > Date.now()) {
+      return cached.value;
+    }
+  }
+
   const url = `${baseUrl}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=cloud_cover&timezone=UTC`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -75,7 +88,15 @@ export async function fetchCloudCoverPct(lat: number, lon: number, fetchImpl: ty
     if (!res.ok) return null;
     const body: any = await res.json();
     const v = body?.current?.cloud_cover;
-    return typeof v === 'number' && v >= 0 && v <= 100 ? v : null;
+    const pct = typeof v === 'number' && v >= 0 && v <= 100 ? v : null;
+    if (useCache && pct !== null) {
+      if (cloudCoverCache.size >= MAX_CLOUD_CACHE_ENTRIES) {
+        const oldestKey = cloudCoverCache.keys().next().value;
+        if (oldestKey) cloudCoverCache.delete(oldestKey);
+      }
+      cloudCoverCache.set(cacheKey, { expiresAtMs: Date.now() + CLOUD_CACHE_TTL_MS, value: pct });
+    }
+    return pct;
   } catch {
     return null;
   } finally {

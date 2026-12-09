@@ -22,6 +22,11 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
+    if (buckets.size > 1000) {
+      for (const [k, v] of buckets) {
+        if (now >= v.resetAtMs) buckets.delete(k);
+      }
+    }
     const entry = buckets.get(ip);
     if (!entry || now >= entry.resetAtMs) {
       buckets.set(ip, { count: 1, resetAtMs: now + windowMs });

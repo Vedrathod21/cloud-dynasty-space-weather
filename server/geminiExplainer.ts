@@ -106,11 +106,39 @@ const TECH_IMPACT_PROPERTIES = {
 const CACHE_TTL_MS = 300_000;
 const MAX_CACHE_ENTRIES = 100;
 const explanationCache = new Map<string, { expiresAtMs: number; value: ExplanationResponse }>();
+const inFlightExplanations = new Map<string, Promise<ExplanationResponse>>();
 const cooldownUntilMs = new Map<string, number>();
+let cachedAiClient: { apiKey: string; client: GoogleGenAI } | null = null;
+
+function getGeminiClient(apiKey: string): GoogleGenAI {
+  if (cachedAiClient && cachedAiClient.apiKey === apiKey) {
+    return cachedAiClient.client;
+  }
+  const client = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+  cachedAiClient = { apiKey, client };
+  return client;
+}
+
+function setBoundedCache(key: string, value: ExplanationResponse): void {
+  const now = Date.now();
+  for (const [k, entry] of explanationCache) {
+    if (entry.expiresAtMs <= now) explanationCache.delete(k);
+  }
+  if (explanationCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = explanationCache.keys().next().value;
+    if (oldestKey) explanationCache.delete(oldestKey);
+  }
+  explanationCache.set(key, { expiresAtMs: now + CACHE_TTL_MS, value });
+}
 
 export function clearAiRouterStateForTests(): void {
   explanationCache.clear();
+  inFlightExplanations.clear();
   cooldownUntilMs.clear();
+  cachedAiClient = null;
 }
 
 function isTargetCoolingDown(key: string): boolean {
@@ -527,6 +555,57 @@ export async function generateSpaceWeatherExplanation(params: {
     };
   }
 
+  const canCoalesce = !geminiRunner && fetchImpl === fetch;
+  if (canCoalesce) {
+    const existing = inFlightExplanations.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+  }
+
+  const runPromise = executeExplanation({
+    event,
+    snapshot,
+    question,
+    audienceLevel,
+    providerPreference,
+    fetchImpl,
+    geminiRunner,
+    cacheKey,
+    startedAt,
+  });
+
+  if (canCoalesce) {
+    inFlightExplanations.set(cacheKey, runPromise);
+    runPromise.finally(() => inFlightExplanations.delete(cacheKey));
+  }
+
+  return runPromise;
+}
+
+async function executeExplanation(params: {
+  event: SolarEvent | null;
+  snapshot: SpaceWeatherSnapshot;
+  question?: string;
+  audienceLevel: 'beginner' | 'intermediate' | 'advanced';
+  providerPreference: AiProviderPreference;
+  fetchImpl: typeof fetch;
+  geminiRunner?: (model: string, prompt: string, thinkingLevel?: ThinkingLevel) => Promise<any>;
+  cacheKey: string;
+  startedAt: number;
+}): Promise<ExplanationResponse> {
+  const {
+    event,
+    snapshot,
+    question,
+    audienceLevel,
+    providerPreference,
+    fetchImpl,
+    geminiRunner,
+    cacheKey,
+    startedAt,
+  } = params;
+
   const compactContext = buildCompactContext(event, snapshot, question, audienceLevel);
   const prompt = `Generate a grounded ${audienceLevel}-level space-weather briefing JSON from this telemetry:\n${JSON.stringify(compactContext)}`;
 
@@ -545,12 +624,7 @@ export async function generateSpaceWeatherExplanation(params: {
 
   const hasValidGeminiKey = Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY');
   if (allowGemini && modelResolution.valid && (hasValidGeminiKey || geminiRunner) && !isTargetCoolingDown('provider:gemini')) {
-    const ai = geminiRunner
-      ? null
-      : new GoogleGenAI({
-          apiKey: geminiKey,
-          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-        });
+    const ai = geminiRunner ? null : getGeminiClient(geminiKey);
 
     const candidates = buildGeminiCandidateList(modelResolution.model);
     for (const candidateModel of candidates) {
@@ -566,41 +640,46 @@ export async function generateSpaceWeatherExplanation(params: {
         if (geminiRunner) {
           parsed = await geminiRunner(candidateModel, prompt, thinkingLevel);
         } else if (ai) {
-          const response = await Promise.race([
-            ai.models.generateContent({
-              model: candidateModel,
-              contents: prompt,
-              config: {
-                systemInstruction: SYSTEM_INSTRUCTION,
-                responseMimeType: 'application/json',
-                ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
-                responseSchema: {
-                  type: Type.OBJECT,
-                  properties: {
-                    eventTitle: { type: Type.STRING },
-                    plainLanguageSummary: { type: Type.STRING },
-                    scientificMechanism: { type: Type.STRING },
-                    observedVsForecast: { type: Type.STRING },
-                    technologyImpacts: {
-                      type: Type.OBJECT,
-                      properties: {
-                        hfRadio: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
-                        gpsGnss: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
-                        satelliteOps: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
-                        powerGrid: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+          let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const response = await Promise.race([
+              ai.models.generateContent({
+                model: candidateModel,
+                contents: prompt,
+                config: {
+                  systemInstruction: SYSTEM_INSTRUCTION,
+                  responseMimeType: 'application/json',
+                  ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      eventTitle: { type: Type.STRING },
+                      plainLanguageSummary: { type: Type.STRING },
+                      scientificMechanism: { type: Type.STRING },
+                      observedVsForecast: { type: Type.STRING },
+                      technologyImpacts: {
+                        type: Type.OBJECT,
+                        properties: {
+                          hfRadio: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                          gpsGnss: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                          satelliteOps: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                          powerGrid: { type: Type.OBJECT, properties: TECH_IMPACT_PROPERTIES },
+                        },
                       },
+                      uncertaintyAndLimits: { type: Type.STRING },
+                      sourcesCited: { type: Type.ARRAY, items: { type: Type.STRING } },
                     },
-                    uncertaintyAndLimits: { type: Type.STRING },
-                    sourcesCited: { type: Type.ARRAY, items: { type: Type.STRING } },
                   },
                 },
-              },
-            }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Timeout after 9000ms')), 9000)
-            ),
-          ]);
-          parsed = JSON.parse(extractJsonObjectText(response.text ?? '{}'));
+              }),
+              new Promise<never>((_, reject) => {
+                timeoutHandle = setTimeout(() => reject(new Error('Timeout after 9000ms')), 9000);
+              }),
+            ]);
+            parsed = JSON.parse(extractJsonObjectText(response.text ?? '{}'));
+          } finally {
+            if (timeoutHandle) clearTimeout(timeoutHandle);
+          }
         }
 
         if (!validateAiPayload(parsed)) {
@@ -627,11 +706,7 @@ export async function generateSpaceWeatherExplanation(params: {
               ? parsed.sourcesCited
               : ['NASA CCMC DONKI', 'NOAA Space Weather Prediction Center'],
         };
-        if (explanationCache.size >= MAX_CACHE_ENTRIES) {
-          const oldestKey = explanationCache.keys().next().value;
-          if (oldestKey) explanationCache.delete(oldestKey);
-        }
-        explanationCache.set(cacheKey, { expiresAtMs: Date.now() + CACHE_TTL_MS, value: result });
+        setBoundedCache(cacheKey, result);
         return result;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Gemini call error';
@@ -729,11 +804,7 @@ export async function generateSpaceWeatherExplanation(params: {
             ? parsed.sourcesCited
             : ['NASA CCMC DONKI', 'NOAA Space Weather Prediction Center'],
       };
-      if (explanationCache.size >= MAX_CACHE_ENTRIES) {
-        const oldestKey = explanationCache.keys().next().value;
-        if (oldestKey) explanationCache.delete(oldestKey);
-      }
-      explanationCache.set(cacheKey, { expiresAtMs: Date.now() + CACHE_TTL_MS, value: result });
+      setBoundedCache(cacheKey, result);
       return result;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'OpenAI-compatible request error';

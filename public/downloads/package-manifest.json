@@ -1,21 +1,15 @@
 {
   "filename": "cloud-dynasty-space-weather-package.zip",
   "downloadUrl": "/api/package/download",
-  "generatedAtUtc": "2026-12-09T16:08:16.774Z",
-  "totalFiles": 82,
-  "totalSizeBytes": 218508,
+  "generatedAtUtc": "2026-12-09T16:13:24.019Z",
+  "totalFiles": 93,
+  "totalSizeBytes": 250601,
   "items": [
     {
       "path": "package.json",
       "category": "App Root & Build",
       "description": "Node/TypeScript dependency manifest & run/test/build scripts",
       "sizeBytes": 1243
-    },
-    {
-      "path": "bun.lock",
-      "category": "App Root & Build",
-      "description": "Authoritative deterministic dependency lockfile",
-      "sizeBytes": 70915
     },
     {
       "path": "index.html",
@@ -58,6 +52,12 @@
       "category": "Database & Persistence",
       "description": "SQLite schema migration for historical telemetry, events & ingestion audit logs",
       "sizeBytes": 2885
+    },
+    {
+      "path": "data/api-library-2026-12-08.json",
+      "category": "Database & Persistence",
+      "description": "Curated external API library catalog used by /api/api-catalog",
+      "sizeBytes": 297328
     },
     {
       "path": "IMPLEMENTATION_TRACKER.md",
@@ -165,7 +165,7 @@
       "path": "server.ts",
       "category": "Backend (Node/TS)",
       "description": "Full-stack Express + Vite server entry point with REST APIs, headers, rate limits & shutdown",
-      "sizeBytes": 9773
+      "sizeBytes": 9907
     },
     {
       "path": "server/scientificEngine.ts",
@@ -177,19 +177,19 @@
       "path": "server/historyStore.ts",
       "category": "Backend (Node/TS)",
       "description": "Node 22 built-in SQLite WAL historical store with provenance enforcement & retention pruning",
-      "sizeBytes": 12296
+      "sizeBytes": 12443
     },
     {
       "path": "server/spaceWeatherService.ts",
       "category": "Backend (Node/TS)",
       "description": "6-feed NOAA SWPC/GOES & NASA DONKI ETL pipeline with retries & strict provenance",
-      "sizeBytes": 37888
+      "sizeBytes": 38648
     },
     {
       "path": "server/geminiExplainer.ts",
       "category": "Backend (Node/TS)",
       "description": "Multi-model Gemini + OpenAI-free router with cache, cooldowns & verified fallback",
-      "sizeBytes": 31173
+      "sizeBytes": 32993
     },
     {
       "path": "server/logicDesignEngine.ts",
@@ -198,10 +198,40 @@
       "sizeBytes": 5022
     },
     {
+      "path": "server/apiCatalog.ts",
+      "category": "Backend (Node/TS)",
+      "description": "External API library catalog classifier and relevance filter",
+      "sizeBytes": 4329
+    },
+    {
+      "path": "server/auroraConditions.ts",
+      "category": "Backend (Node/TS)",
+      "description": "Kp auroral boundary heuristic and Open-Meteo cloud cover evaluator",
+      "sizeBytes": 5380
+    },
+    {
+      "path": "server/catalogRoutes.ts",
+      "category": "Backend (Node/TS)",
+      "description": "Express route registration for models, catalog, aurora, and local LLM",
+      "sizeBytes": 5371
+    },
+    {
+      "path": "server/localLlmClient.ts",
+      "category": "Backend (Node/TS)",
+      "description": "SSRF-guarded local OpenAI-compatible open-weight LLM client",
+      "sizeBytes": 6373
+    },
+    {
+      "path": "server/modelRegistry.ts",
+      "category": "Backend (Node/TS)",
+      "description": "Verified open-weight model registry and host-memory recommender",
+      "sizeBytes": 8571
+    },
+    {
       "path": "server/packageBuilder.ts",
       "category": "Backend (Node/TS)",
       "description": "Reproducible ZIP archive & manifest builder",
-      "sizeBytes": 36041
+      "sizeBytes": 37811
     },
     {
       "path": "server/buildPackageCli.ts",
@@ -219,7 +249,7 @@
       "path": "src/App.tsx",
       "category": "Frontend (React/TS)",
       "description": "Main Cloud Dynasty Observatory SPA integrating all 7 pillars & auto-refresh controls",
-      "sizeBytes": 32322
+      "sizeBytes": 33410
     },
     {
       "path": "src/index.css",
@@ -279,7 +309,7 @@
       "path": "src/components/DeliverablesHub.tsx",
       "category": "Frontend (React/TS)",
       "description": "ZIP manifest inspector, 12-team directory & design showcase",
-      "sizeBytes": 14891
+      "sizeBytes": 15483
     },
     {
       "path": "backend-fastapi/main.py",
@@ -357,7 +387,7 @@
       "path": "tests/ingestionResilience.test.ts",
       "category": "Tests",
       "description": "Upstream fault-injection tests (timeout, 429, 5xx, malformed JSON, stale & partial feeds)",
-      "sizeBytes": 7095
+      "sizeBytes": 8186
     },
     {
       "path": "tests/aiEvaluation.test.ts",
@@ -384,10 +414,46 @@
       "sizeBytes": 4962
     },
     {
+      "path": "tests/apiCatalog.test.ts",
+      "category": "Tests",
+      "description": "API catalog normalization and relevance classification tests",
+      "sizeBytes": 1382
+    },
+    {
+      "path": "tests/auroraConditions.test.ts",
+      "category": "Tests",
+      "description": "Aurora viewing heuristic and coordinate validation tests",
+      "sizeBytes": 2836
+    },
+    {
+      "path": "tests/e2eIntegration.test.ts",
+      "category": "Tests",
+      "description": "End-to-end telemetry, logic, catalog, aurora, and local LLM HTTP tests",
+      "sizeBytes": 7545
+    },
+    {
+      "path": "tests/localLlmClient.test.ts",
+      "category": "Tests",
+      "description": "Local LLM SSRF, reasoning-tag stripping, and Kp grounding guard tests",
+      "sizeBytes": 4754
+    },
+    {
+      "path": "tests/modelRegistry.test.ts",
+      "category": "Tests",
+      "description": "Open-weight model registry and hardware recommendation tests",
+      "sizeBytes": 2118
+    },
+    {
+      "path": "tests/noaaSchemaContract.test.ts",
+      "category": "Tests",
+      "description": "Real NOAA 2026 JSON schema and sentinel contract tests",
+      "sizeBytes": 6634
+    },
+    {
       "path": "README.md",
       "category": "Overview",
       "description": "Complete setup, test, FastAPI, and Docker execution guide",
-      "sizeBytes": 1640
+      "sizeBytes": 1622
     },
     {
       "path": "docs/cloud-dynasty-architecture/00-BRAND-IDENTITY/CLOUD_DYNASTY_BRAND_CONSTITUTION.md",

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, FileArchive, Layers, Users } from 'lucide-react';
 import {
   CLOUD_DYNASTY_JSON_TOKENS,
@@ -9,6 +9,11 @@ import {
 } from '../data/brandAssets';
 import { TWELVE_TEAMS_SUMMARY } from '../data/educationalContent';
 import type { PackageManifest } from '../types/spaceWeather';
+
+const SYSTEM_ARCHITECTURE_URI = `data:image/svg+xml;utf8,${encodeURIComponent(SYSTEM_ARCHITECTURE_SVG)}`;
+const EMBLEM_URI = `data:image/svg+xml;utf8,${encodeURIComponent(EMBLEM_SVG)}`;
+const WORDMARK_URI = `data:image/svg+xml;utf8,${encodeURIComponent(WORDMARK_SVG)}`;
+const NOAA_SCALES_URI = `data:image/svg+xml;utf8,${encodeURIComponent(NOAA_SCALES_SVG)}`;
 
 interface DeliverablesHubProps {
   manifest: PackageManifest | null;
@@ -24,6 +29,13 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
   const [activeTab, setActiveTab] = useState<'package' | 'teams' | 'brand'>('package');
   const [manifestCategory, setManifestCategory] = useState<string>('All');
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const paletteEntries = [
     { name: 'Infinite Black', hex: CLOUD_DYNASTY_JSON_TOKENS.colors.infiniteBlack, role: 'Primary Canvas' },
@@ -40,19 +52,26 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
     try {
       await navigator.clipboard.writeText(hex);
       setCopiedHex(hex);
-      setTimeout(() => setCopiedHex(null), 1500);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedHex(null), 1500);
     } catch {
       // Clipboard API unavailable in restricted frames
     }
   };
 
-  const manifestCategories = manifest
-    ? ['All', ...Array.from(new Set(manifest.items.map((i) => i.category)))]
-    : ['All'];
+  const manifestCategories = useMemo(
+    () =>
+      manifest ? ['All', ...Array.from(new Set(manifest.items.map((i) => i.category)))] : ['All'],
+    [manifest]
+  );
 
-  const visibleManifestItems = manifest
-    ? manifest.items.filter((i) => manifestCategory === 'All' || i.category === manifestCategory)
-    : [];
+  const visibleManifestItems = useMemo(
+    () =>
+      manifest
+        ? manifest.items.filter((i) => manifestCategory === 'All' || i.category === manifestCategory)
+        : [],
+    [manifest, manifestCategory]
+  );
 
   return (
     <section id="deliverables" aria-labelledby="deliverables-heading" className="py-20 bg-[#030509]">
@@ -208,7 +227,7 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
           <div className="space-y-8">
             <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 overflow-x-auto">
               <img
-                src={`data:image/svg+xml;utf8,${encodeURIComponent(SYSTEM_ARCHITECTURE_SVG)}`}
+                src={SYSTEM_ARCHITECTURE_URI}
                 alt="Cloud Dynasty 12-Team System Architecture Diagram"
                 className="w-full min-w-[640px] h-auto"
                 referrerPolicy="no-referrer"
@@ -247,7 +266,7 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-4 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 flex flex-col items-center justify-center">
                 <img
-                  src={`data:image/svg+xml;utf8,${encodeURIComponent(EMBLEM_SVG)}`}
+                  src={EMBLEM_URI}
                   alt="Cloud Dynasty Original Celestial Emblem"
                   className="w-40 h-40"
                   referrerPolicy="no-referrer"
@@ -256,7 +275,7 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
               </div>
               <div className="lg:col-span-8 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 flex flex-col justify-between">
                 <img
-                  src={`data:image/svg+xml;utf8,${encodeURIComponent(WORDMARK_SVG)}`}
+                  src={WORDMARK_URI}
                   alt="Cloud Dynasty Editorial Wordmark"
                   className="w-full max-w-xl mx-auto h-auto"
                   referrerPolicy="no-referrer"
@@ -271,7 +290,7 @@ export const DeliverablesHub: React.FC<DeliverablesHubProps> = ({ manifest, mani
 
             <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 overflow-x-auto">
               <img
-                src={`data:image/svg+xml;utf8,${encodeURIComponent(NOAA_SCALES_SVG)}`}
+                src={NOAA_SCALES_URI}
                 alt="NOAA Space Weather Scales Reference Matrix"
                 className="w-full min-w-[640px] h-auto"
                 referrerPolicy="no-referrer"
