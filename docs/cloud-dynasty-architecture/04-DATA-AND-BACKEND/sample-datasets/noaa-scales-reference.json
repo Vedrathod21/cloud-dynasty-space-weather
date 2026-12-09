@@ -1,0 +1,20 @@
+{
+  "attribution": "NOAA Space Weather Prediction Center (SWPC)",
+  "scales": {
+    "R": {
+      "min": 0,
+      "max": 5,
+      "metric": "GOES X-ray peak flux (W/m^2)"
+    },
+    "S": {
+      "min": 0,
+      "max": 5,
+      "metric": ">=10 MeV proton flux (pfu)"
+    },
+    "G": {
+      "min": 0,
+      "max": 5,
+      "metric": "Planetary Kp index (Kp 5 to Kp 9)"
+    }
+  }
+}

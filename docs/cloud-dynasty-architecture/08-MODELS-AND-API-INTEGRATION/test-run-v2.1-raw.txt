@@ -1,0 +1,306 @@
+TAP version 13
+# Subtest: catalog: operator library loads all 490 rows
+ok 1 - catalog: operator library loads all 490 rows
+  ---
+  duration_ms: 0.648164
+  type: 'test'
+  ...
+# Subtest: catalog: data-quality findings are measured, not assumed
+ok 2 - catalog: data-quality findings are measured, not assumed
+  ---
+  duration_ms: 0.14243
+  type: 'test'
+  ...
+# Subtest: catalog: relevant slice contains NASA (in use) and Open-Meteo (adopted)
+ok 3 - catalog: relevant slice contains NASA (in use) and Open-Meteo (adopted)
+  ---
+  duration_ms: 0.162114
+  type: 'test'
+  ...
+# Subtest: catalog: rejects non-array JSON
+ok 4 - catalog: rejects non-array JSON
+  ---
+  duration_ms: 0.906353
+  type: 'test'
+  ...
+# Subtest: geomagnetic latitude: pole ~90, Delhi low, Fairbanks high
+ok 5 - geomagnetic latitude: pole ~90, Delhi low, Fairbanks high
+  ---
+  duration_ms: 0.964265
+  type: 'test'
+  ...
+# Subtest: boundary moves equatorward with Kp and is clamped
+ok 6 - boundary moves equatorward with Kp and is clamped
+  ---
+  duration_ms: 0.223101
+  type: 'test'
+  ...
+# Subtest: coordinate validation rejects bad input
+ok 7 - coordinate validation rejects bad input
+  ---
+  duration_ms: 1.107912
+  type: 'test'
+  ...
+# Subtest: visibility + sky thresholds
+ok 8 - visibility + sky thresholds
+  ---
+  duration_ms: 0.212948
+  type: 'test'
+  ...
+# Subtest: compute: Delhi at Kp 5 is poor; Fairbanks clear at Kp 5 is good; overcast downgrades
+ok 9 - compute: Delhi at Kp 5 is poor; Fairbanks clear at Kp 5 is good; overcast downgrades
+  ---
+  duration_ms: 35.648411
+  type: 'test'
+  ...
+# Subtest: compute: Open-Meteo failure degrades to unknown sky, never throws
+ok 10 - compute: Open-Meteo failure degrades to unknown sky, never throws
+  ---
+  duration_ms: 0.575609
+  type: 'test'
+  ...
+# (node:516) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: E2E 1: telemetry ingestion -> snapshot is live with OBSERVED provenance
+ok 11 - E2E 1: telemetry ingestion -> snapshot is live with OBSERVED provenance
+  ---
+  duration_ms: 21.78934
+  type: 'test'
+  ...
+# Subtest: E2E 2: logic/FSM engine evaluates the live snapshot
+ok 12 - E2E 2: logic/FSM engine evaluates the live snapshot
+  ---
+  duration_ms: 0.285648
+  type: 'test'
+  ...
+# Subtest: E2E 3: /api/models recommends a CPU-fit explainer and reports local runtime configured
+ok 13 - E2E 3: /api/models recommends a CPU-fit explainer and reports local runtime configured
+  ---
+  duration_ms: 0.530594
+  type: 'test'
+  ...
+# Subtest: E2E 4: /api/api-catalog returns summary + only relevant rows
+ok 14 - E2E 4: /api/api-catalog returns summary + only relevant rows
+  ---
+  duration_ms: 3.204674
+  type: 'test'
+  ...
+# Subtest: E2E 5: /api/aurora uses live Kp + Open-Meteo over real HTTP; validates input
+ok 15 - E2E 5: /api/aurora uses live Kp + Open-Meteo over real HTTP; validates input
+  ---
+  duration_ms: 20.292626
+  type: 'test'
+  ...
+# Subtest: E2E 6: /api/explain-local sends grounded telemetry to the local model and returns a validated briefing
+ok 16 - E2E 6: /api/explain-local sends grounded telemetry to the local model and returns a validated briefing
+  ---
+  duration_ms: 8.606241
+  type: 'test'
+  ...
+# Subtest: E2E 7: /api/explain-local is disabled (503) when no local model is configured
+ok 17 - E2E 7: /api/explain-local is disabled (503) when no local model is configured
+  ---
+  duration_ms: 0.269649
+  type: 'test'
+  ...
+# (node:528) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: SQLite historyStore persists OBSERVED records, excludes SAMPLE/malformed records, and deduplicates repeat inserts
+ok 18 - SQLite historyStore persists OBSERVED records, excludes SAMPLE/malformed records, and deduplicates repeat inserts
+  ---
+  duration_ms: 4.078627
+  type: 'test'
+  ...
+# Subtest: SQLite historyStore persists data on disk across close/reopen restart and enforces 90-day retention pruning
+ok 19 - SQLite historyStore persists data on disk across close/reopen restart and enforces 90-day retention pruning
+  ---
+  duration_ms: 7.817634
+  type: 'test'
+  ...
+# (node:539) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Ingestion resilience: live 6-feed normalization populates OBSERVED provenance and per-dataset sourceUrl
+ok 20 - Ingestion resilience: live 6-feed normalization populates OBSERVED provenance and per-dataset sourceUrl
+  ---
+  duration_ms: 31.013647
+  type: 'test'
+  ...
+# Subtest: Ingestion resilience: HTTP 429 does NOT retry-amplify while HTTP 503 retries and malformed/missing feeds degrade honestly
+ok 21 - Ingestion resilience: HTTP 429 does NOT retry-amplify while HTTP 503 retries and malformed/missing feeds degrade honestly
+  ---
+  duration_ms: 1306.159036
+  type: 'test'
+  ...
+# Subtest: Ingestion resilience: partial failure and stale timestamps accurately report partial freshness and STALE provenance
+ok 22 - Ingestion resilience: partial failure and stale timestamps accurately report partial freshness and STALE provenance
+  ---
+  duration_ms: 1306.063906
+  type: 'test'
+  ...
+# Subtest: config: disabled without model; loopback only; allowlist works; creds rejected
+ok 23 - config: disabled without model; loopback only; allowlist works; creds rejected
+  ---
+  duration_ms: 1.643892
+  type: 'test'
+  ...
+# Subtest: parsing: fenced JSON extracted; schema validator strict
+ok 24 - parsing: fenced JSON extracted; schema validator strict
+  ---
+  duration_ms: 1.314587
+  type: 'test'
+  ...
+# Subtest: grounding guard: invented Kp rejected, real Kp accepted
+ok 25 - grounding guard: invented Kp rejected, real Kp accepted
+  ---
+  duration_ms: 0.665708
+  type: 'test'
+  ...
+# Subtest: E2E over real HTTP: success path hits /chat/completions with the configured model
+ok 26 - E2E over real HTTP: success path hits /chat/completions with the configured model
+  ---
+  duration_ms: 39.388096
+  type: 'test'
+  ...
+# Subtest: E2E over real HTTP: HTTP 500, bad JSON, hallucinated Kp and timeout all reject
+ok 27 - E2E over real HTTP: HTTP 500, bad JSON, hallucinated Kp and timeout all reject
+  ---
+  duration_ms: 333.452381
+  type: 'test'
+  ...
+# Subtest: reasoning models: <think> blocks with stray braces are stripped before JSON extraction
+ok 28 - reasoning models: <think> blocks with stray braces are stripped before JSON extraction
+  ---
+  duration_ms: 0.48831
+  type: 'test'
+  ...
+# Subtest: Team 13 formal verification: exhaustive 32-vector Boolean truth table and FSM determinism
+ok 29 - Team 13 formal verification: exhaustive 32-vector Boolean truth table and FSM determinism
+  ---
+  duration_ms: 1.3571
+  type: 'test'
+  ...
+# Subtest: Team 13 formal verification: exhaustive 8-vector TMR majority voter & RTL file presence
+ok 30 - Team 13 formal verification: exhaustive 8-vector TMR majority voter & RTL file presence
+  ---
+  duration_ms: 0.991838
+  type: 'test'
+  ...
+# Subtest: registry: ids unique, unverified names excluded by default
+ok 31 - registry: ids unique, unverified names excluded by default
+  ---
+  duration_ms: 0.924516
+  type: 'test'
+  ...
+# Subtest: registry: no fabricated benchmark fields
+ok 32 - registry: no fabricated benchmark fields
+  ---
+  duration_ms: 0.248912
+  type: 'test'
+  ...
+# Subtest: recommend: CPU-only 8 GB host never gets a large/medium model
+ok 33 - recommend: CPU-only 8 GB host never gets a large/medium model
+  ---
+  duration_ms: 0.242457
+  type: 'test'
+  ...
+# Subtest: recommend: GPU with 64 GB gets a larger tier than CPU-only
+ok 34 - recommend: GPU with 64 GB gets a larger tier than CPU-only
+  ---
+  duration_ms: 0.178797
+  type: 'test'
+  ...
+# Subtest: recommend: tiny host returns null instead of an unfit model
+ok 35 - recommend: tiny host returns null instead of an unfit model
+  ---
+  duration_ms: 0.20285
+  type: 'test'
+  ...
+# Subtest: registry: every entry declares tag evidence; Gemma 4 is no longer flagged unverified, Qwen3.8 still is
+ok 36 - registry: every entry declares tag evidence; Gemma 4 is no longer flagged unverified, Qwen3.8 still is
+  ---
+  duration_ms: 0.130684
+  type: 'test'
+  ...
+# Subtest: registry: rationales make no unmeasured quality claims
+ok 37 - registry: rationales make no unmeasured quality claims
+  ---
+  duration_ms: 0.358603
+  type: 'test'
+  ...
+# (node:585) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Kp: NEW object format with numeric Kp and zone-less time_tag parses as UTC
+ok 38 - Kp: NEW object format with numeric Kp and zone-less time_tag parses as UTC
+  ---
+  duration_ms: 34.259412
+  type: 'test'
+  ...
+# Subtest: Kp: LEGACY array-of-arrays with quoted strings still parses
+ok 39 - Kp: LEGACY array-of-arrays with quoted strings still parses
+  ---
+  duration_ms: 5.255074
+  type: 'test'
+  ...
+# Subtest: Kp: out-of-range and non-numeric rows are dropped, not coerced
+ok 40 - Kp: out-of-range and non-numeric rows are dropped, not coerced
+  ---
+  duration_ms: 2.343321
+  type: 'test'
+  ...
+# Subtest: RTSW: two spacecraft per minute, active=true wins, order-independent (oldest-first AND newest-first)
+ok 41 - RTSW: two spacecraft per minute, active=true wins, order-independent (oldest-first AND newest-first)
+  ---
+  duration_ms: 9.325302
+  type: 'test'
+  ...
+# Subtest: RTSW: -9999 sentinels and nulls are treated as missing; Bz falls back to bz_gse
+ok 42 - RTSW: -9999 sentinels and nulls are treated as missing; Bz falls back to bz_gse
+  ---
+  duration_ms: 2.364556
+  type: 'test'
+  ...
+# Subtest: Transport: trailing NUL bytes from NOAA file servers do not break JSON parsing
+ok 43 - Transport: trailing NUL bytes from NOAA file servers do not break JSON parsing
+  ---
+  duration_ms: 4.469467
+  type: 'test'
+  ...
+# Subtest: GOES: only the 0.1-0.8nm and >=10 MeV channels are used when other channels are present
+ok 44 - GOES: only the 0.1-0.8nm and >=10 MeV channels are used when other channels are present
+  ---
+  duration_ms: 3.993668
+  type: 'test'
+  ...
+# Subtest: GOES X-ray 0.1-0.8nm flux classification matches NOAA A/B/C/M/X and R0-R5 thresholds
+ok 45 - GOES X-ray 0.1-0.8nm flux classification matches NOAA A/B/C/M/X and R0-R5 thresholds
+  ---
+  duration_ms: 1.04029
+  type: 'test'
+  ...
+# Subtest: GOES >=10 MeV integral proton flux matches NOAA S0-S5 thresholds
+ok 46 - GOES >=10 MeV integral proton flux matches NOAA S0-S5 thresholds
+  ---
+  duration_ms: 0.215306
+  type: 'test'
+  ...
+# Subtest: kpToGScale and flareClassToRScale map official boundaries accurately
+ok 47 - kpToGScale and flareClassToRScale map official boundaries accurately
+  ---
+  duration_ms: 0.14568
+  type: 'test'
+  ...
+# Subtest: computeRolling24hKpMax enforces strict 24h UTC window, deduplication, and provenance filtering
+ok 48 - computeRolling24hKpMax enforces strict 24h UTC window, deduplication, and provenance filtering
+  ---
+  duration_ms: 0.407998
+  type: 'test'
+  ...
+1..48
+# tests 48
+# suites 0
+# pass 48
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4693.693503

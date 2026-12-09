@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: Cloud Dynasty Space Weather Intelligence API
+  version: 1.0.0
+  description: Unified REST API for NASA DONKI & NOAA SWPC telemetry, descriptive analytics, grounded Gemini explanations, and project deliverable packaging.
+servers:
+  - url: /api
+paths:
+  /health:
+    get:
+      summary: Service health & uptime status
+      responses:
+        '200':
+          description: Service nominal
+  /space-weather:
+    get:
+      summary: Retrieve 6-feed normalized NOAA/GOES/DONKI telemetry, provenance health, rolling 24h Kp & analytics
+      parameters:
+        - in: query
+          name: refresh
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: Normalized SpaceWeatherSnapshot payload
+  /history:
+    get:
+      summary: Query persisted SQLite observed historical telemetry & event records
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 48
+      responses:
+        '200':
+          description: Persisted SQLite history summary and recent records
+  /explain:
+    post:
+      summary: Generate responsible scientific & technology-impact explanation via Gemini or verified fallback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                eventId:
+                  type: string
+                question:
+                  type: string
+                audienceLevel:
+                  type: string
+                  enum: [beginner, intermediate, advanced]
+      responses:
+        '200':
+          description: Grounded ExplanationResponse object
+  /package/manifest:
+    get:
+      summary: Inspect Cloud Dynasty deliverable ZIP manifest
+      responses:
+        '200':
+          description: Package manifest metadata
+  /package/download:
+    get:
+      summary: Download verified Cloud Dynasty complete project ZIP archive
+      responses:
+        '200':
+          description: Binary application/zip stream

@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Core Celestial Sovereignty Palette */
+  --cd-black: #030509;
+  --cd-midnight: #080F1D;
+  --cd-surface: #101827;
+
+  /* Typography */
+  --cd-ivory: #F4F3EF;
+  --cd-muted: #929CAB;
+  --cd-silver: #D9E0E8;
+
+  /* Accents */
+  --cd-platinum: #AAB7C8;
+  --cd-gold: #C8A96B;
+  --cd-blue: #315D91;
+  --cd-violet: #6550A0;
+
+  /* Borders */
+  --cd-border: #252F3D;
+
+  /* Fonts */
+  --cd-heading: "Cormorant Garamond", Georgia, serif;
+  --cd-body: "Manrope", system-ui, sans-serif;
+  --cd-label: "IBM Plex Mono", monospace;
+
+  /* Layout */
+  --cd-radius: 14px;
+  --cd-section-space: 120px;
+  --cd-container: 1440px;
+
+  /* Effects */
+  --cd-transition: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --cd-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--cd-body);
+  background-color: var(--cd-black);
+  color: var(--cd-ivory);
+}
+
+.font-cd-heading {
+  font-family: var(--cd-heading);
+}
+
+.font-cd-body {
+  font-family: var(--cd-body);
+}
+
+.font-cd-mono {
+  font-family: var(--cd-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-headline-balance {
+  text-wrap: balance;
+}
+
+.cd-btn-metallic {
+  border: 1px solid rgba(200, 169, 107, 0.48);
+  background: linear-gradient(135deg, rgba(16, 24, 39, 0.92), rgba(8, 15, 29, 0.96));
+  transition: transform var(--cd-transition), border-color var(--cd-transition), background var(--cd-transition);
+}
+
+.cd-btn-metallic:hover {
+  border-color: rgba(200, 169, 107, 0.92);
+  background: linear-gradient(135deg, rgba(49, 93, 145, 0.25), rgba(16, 24, 39, 0.96));
+}
+
+.cd-glass-surface {
+  background: rgba(8, 15, 29, 0.78);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--cd-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

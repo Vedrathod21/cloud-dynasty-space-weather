@@ -1,0 +1,6 @@
+{
+  "name": "Cloud Dynasty — Space Weather Intelligence",
+  "description": "An architectural space-weather intelligence observatory combining live NASA DONKI and NOAA SWPC telemetry, responsible Gemini scientific explanations, educational Sun-Earth simulations, and full 12-team Cloud Dynasty design & documentation deliverables.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

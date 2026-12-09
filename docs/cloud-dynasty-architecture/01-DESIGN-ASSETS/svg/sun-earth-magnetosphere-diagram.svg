@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" fill="none">
+  <rect width="960" height="380" rx="16" fill="#080F1D"/>
+  <rect x="0.5" y="0.5" width="959" height="379" rx="15.5" stroke="#252F3D"/>
+  <defs>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F4F3EF"/>
+      <stop offset="45%" stop-color="#C8A96B"/>
+      <stop offset="100%" stop-color="#C8A96B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="windStream" x1="180" y1="190" x2="680" y2="190" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8A96B" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#AAB7C8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#315D91" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <!-- Sun -->
+  <circle cx="110" cy="190" r="88" fill="url(#sunGlow)" opacity="0.32"/>
+  <circle cx="110" cy="190" r="52" fill="#C8A96B"/>
+  <circle cx="110" cy="190" r="42" stroke="#F4F3EF" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="110" y="275" text-anchor="middle" fill="#F4F3EF" font-family="IBM Plex Mono, monospace" font-size="12">SOLAR CORONA</text>
+  <text x="110" y="294" text-anchor="middle" fill="#929CAB" font-family="Manrope, sans-serif" font-size="11">Flares (8m) · CMEs (15-72h)</text>
+
+  <!-- Solar Wind & CME Flux Lines -->
+  <path d="M180 140 C 310 132, 460 148, 635 152" stroke="url(#windStream)" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <path d="M180 190 C 320 190, 480 190, 620 190" stroke="#C8A96B" stroke-width="2"/>
+  <path d="M180 240 C 310 248, 460 232, 635 228" stroke="url(#windStream)" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="395" y="114" text-anchor="middle" fill="#D9E0E8" font-family="IBM Plex Mono, monospace" font-size="11">INTERPLANETARY SOLAR WIND · IMF Bz</text>
+  <text x="395" y="132" text-anchor="middle" fill="#929CAB" font-family="Manrope, sans-serif" font-size="11">L1 Monitor (DSCOVR / ACE) ~1.5M km sunward</text>
+
+  <!-- L1 Monitor Node -->
+  <circle cx="535" cy="190" r="5" fill="#F4F3EF"/>
+  <circle cx="535" cy="190" r="12" stroke="#C8A96B" stroke-width="1"/>
+  <text x="535" y="220" text-anchor="middle" fill="#C8A96B" font-family="IBM Plex Mono, monospace" font-size="10">L1 POINT</text>
+
+  <!-- Bow Shock & Magnetosphere -->
+  <path d="M685 78 C 600 120, 600 260, 685 302" stroke="#AAB7C8" stroke-width="1.5"/>
+  <path d="M720 96 C 636 135, 636 245, 720 284 C 790 306, 860 285, 910 250" stroke="#315D91" stroke-width="1.5"/>
+  <path d="M720 96 C 790 74, 860 95, 910 130" stroke="#315D91" stroke-width="1.5"/>
+  <ellipse cx="755" cy="190" rx="44" ry="26" stroke="#6550A0" stroke-width="1.2"/>
+
+  <!-- Earth -->
+  <circle cx="755" cy="190" r="20" fill="#315D91" stroke="#D9E0E8" stroke-width="1.2"/>
+  <path d="M742 175 C 749 182, 761 182, 768 175" stroke="#C8A96B" stroke-width="1.2"/>
+  <path d="M742 205 C 749 198, 761 198, 768 205" stroke="#C8A96B" stroke-width="1.2"/>
+  <text x="755" y="330" text-anchor="middle" fill="#F4F3EF" font-family="IBM Plex Mono, monospace" font-size="12">EARTH MAGNETOSPHERE</text>
+  <text x="755" y="348" text-anchor="middle" fill="#929CAB" font-family="Manrope, sans-serif" font-size="11">Bow Shock · Ionosphere · Auroral Ovals</text>
+</svg>

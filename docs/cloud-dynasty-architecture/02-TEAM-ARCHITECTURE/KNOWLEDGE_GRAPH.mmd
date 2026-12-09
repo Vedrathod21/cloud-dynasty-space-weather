@@ -1,0 +1,29 @@
+graph TD
+  UIA[Cloud Dynasty UIA Masterplan] --> T01[Team 01: Space Science]
+  UIA --> T02[Team 02: Data Engineering]
+  UIA --> T03[Team 03: Backend APIs]
+  UIA --> T04[Team 04: Gemini Explainer]
+  UIA --> T05[Team 05: Space Analytics]
+  UIA --> T06[Team 06: React Dashboard]
+  UIA --> T07[Team 07: Brand & Design System]
+  UIA --> T08[Team 08: Cloud & DevOps]
+  UIA --> T09[Team 09: QA & Testing]
+  UIA --> T10[Team 10: Security & Compliance]
+  UIA --> T11[Team 06/11: Education Studio]
+  UIA --> T12[Team 12: Product Architecture]
+  UIA --> T13[Team 13: Advanced Master Logic Design]
+
+  NASA[NASA DONKI API] --> T02
+  NOAA[NOAA SWPC Feeds] --> T02
+  T02 --> T03
+  T01 --> T04
+  T01 --> T11
+  T03 --> T04
+  T03 --> T05
+  T03 --> T06
+  T07 --> T06
+  T04 --> T06
+  T05 --> T06
+  T11 --> T06
+  T10 --> T03
+  T09 --> T06
