@@ -48,11 +48,14 @@ export const DatasetHealthPanel: React.FC<DatasetHealthPanelProps> = ({
     <div className="mt-8 rounded-[14px] border border-[#252F3D] bg-[#080F1D] overflow-hidden">
       <div className="px-6 py-4 border-b border-[#252F3D] flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-[#F4F3EF]">
-            Dataset-Level Provenance &amp; Freshness Telemetry
-          </h3>
-          <p className="text-xs text-[#929CAB] mt-0.5">
-            Independent feed health validation (OBSERVED ≠ DERIVED ≠ FORECAST ≠ SAMPLE ≠ UNAVAILABLE)
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-[#F4F3EF]">
+              Dataset-Level Provenance &amp; Freshness Telemetry
+            </h3>
+            <span className="font-cd-mono text-[11px] text-[#86EFAC]">Observed</span>
+          </div>
+          <p className="text-xs text-[#A3ADBB] mt-0.5">
+            Independent feed health validation (Observed ≠ Official forecast ≠ Our explanation)
           </p>
         </div>
         {historySummary && (
@@ -64,14 +67,17 @@ export const DatasetHealthPanel: React.FC<DatasetHealthPanelProps> = ({
 
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
+          <caption className="sr-only">
+            Live upstream space weather dataset health, provenance, and observation timestamps
+          </caption>
           <thead>
-            <tr className="border-b border-[#252F3D] font-cd-mono text-[11px] text-[#929CAB]">
-              <th className="py-3 px-5 font-medium">Dataset &amp; Provider</th>
-              <th className="py-3 px-5 font-medium">Health Status</th>
-              <th className="py-3 px-5 font-medium">Provenance</th>
-              <th className="py-3 px-5 font-medium">Observed Time</th>
-              <th className="py-3 px-5 font-medium">Age</th>
-              <th className="py-3 px-5 font-medium">Units &amp; Count</th>
+            <tr className="border-b border-[#252F3D] font-cd-mono text-[11px] text-[#A3ADBB]">
+              <th scope="col" className="py-3 px-5 font-medium">Dataset &amp; Provider</th>
+              <th scope="col" className="py-3 px-5 font-medium">Health Status</th>
+              <th scope="col" className="py-3 px-5 font-medium">Provenance</th>
+              <th scope="col" className="py-3 px-5 font-medium">Observed Time</th>
+              <th scope="col" className="py-3 px-5 font-medium">Age</th>
+              <th scope="col" className="py-3 px-5 font-medium">Units &amp; Count</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#252F3D] text-xs">

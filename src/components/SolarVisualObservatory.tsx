@@ -104,21 +104,32 @@ export const SolarVisualObservatory: React.FC<SolarVisualObservatoryProps> = ({ 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#030509] border border-[#252F3D]">
-            {CHANNELS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveId(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-[7px] transition-colors whitespace-nowrap shrink-0 ${
-                  item.id === activeId
-                    ? 'bg-[#101827] text-[#C8A96B] border border-[#C8A96B]/45'
-                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div
+            role="tablist"
+            aria-label="Solar and aurora imagery channels"
+            className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#030509] border border-[#252F3D]"
+          >
+            {CHANNELS.map((item) => {
+              const selected = item.id === activeId;
+              return (
+                <button
+                  key={item.id}
+                  id={`imagery-tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={`imagery-panel-${item.id}`}
+                  onClick={() => setActiveId(item.id)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-[7px] transition-colors whitespace-nowrap shrink-0 ${
+                    selected
+                      ? 'bg-[#101827] text-[#C8A96B] border border-[#C8A96B]/45'
+                      : 'text-[#A3ADBB] hover:text-[#F4F3EF]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
           <button
             type="button"
@@ -131,14 +142,19 @@ export const SolarVisualObservatory: React.FC<SolarVisualObservatoryProps> = ({ 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6 items-stretch">
+      <div
+        id={`imagery-panel-${channel.id}`}
+        role="tabpanel"
+        aria-labelledby={`imagery-tab-${channel.id}`}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6 items-stretch"
+      >
         {/* Live Image Frame with Loading Overlay & Zero-Broken-Image Fallback */}
         <div className="lg:col-span-6 rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 flex flex-col justify-between">
           {hasFailed ? (
             <div className="min-h-[300px] flex flex-col items-center justify-center text-center p-6 rounded-[10px] border border-dashed border-[#252F3D] bg-[#080F1D]">
-              <ImageOff className="w-8 h-8 text-[#929CAB] mb-3" />
+              <ImageOff className="w-8 h-8 text-[#A3ADBB] mb-3" />
               <p className="text-sm font-semibold text-[#F4F3EF]">Live NOAA Image Temporarily Unavailable</p>
-              <p className="text-xs text-[#929CAB] mt-1.5 max-w-sm">
+              <p className="text-xs text-[#A3ADBB] mt-1.5 max-w-sm">
                 Upstream NOAA SWPC imagery did not respond in time. No cached placeholder image is fabricated; retry or open the official NOAA page directly.
               </p>
               <button
@@ -173,9 +189,11 @@ export const SolarVisualObservatory: React.FC<SolarVisualObservatoryProps> = ({ 
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 font-cd-mono text-[11px] text-[#929CAB]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 font-cd-mono text-[11px] text-[#A3ADBB]">
             <span>{channel.sourceName}</span>
-            <span>PROVENANCE: {channel.provenance}</span>
+            <span className={channel.provenance === 'OBSERVED' ? 'text-[#86EFAC]' : 'text-[#38BDF8]'}>
+              {channel.provenance === 'OBSERVED' ? 'Observed' : 'Official forecast'}
+            </span>
           </div>
         </div>
 
@@ -193,13 +211,19 @@ export const SolarVisualObservatory: React.FC<SolarVisualObservatoryProps> = ({ 
             </div>
 
             <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] p-5 space-y-3">
-              <p className="font-cd-mono text-[11px] text-[#AAB7C8]">WHAT VISITORS ARE SEEING</p>
+              <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px]">
+                <span className="text-[#AAB7C8]">WHAT VISITORS ARE SEEING</span>
+                <span className="text-[#C8A96B]">Our explanation</span>
+              </div>
               <p className="text-sm text-[#D9E0E8] leading-relaxed">{channel.guideText}</p>
             </div>
 
             <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] p-5 space-y-2">
-              <p className="font-cd-mono text-[11px] text-[#38BDF8]">AMATEUR ASTRONOMER &amp; STUDENT TIP</p>
-              <p className="text-xs md:text-sm text-[#929CAB] leading-relaxed">{channel.visitorTip}</p>
+              <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px]">
+                <span className="text-[#38BDF8]">AMATEUR ASTRONOMER &amp; STUDENT TIP</span>
+                <span className="text-[#C8A96B]">Our explanation</span>
+              </div>
+              <p className="text-xs md:text-sm text-[#A3ADBB] leading-relaxed">{channel.visitorTip}</p>
             </div>
           </div>
 

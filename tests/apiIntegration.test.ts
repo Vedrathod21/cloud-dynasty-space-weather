@@ -11,7 +11,8 @@ import JSZip from 'jszip';
 process.env.NODE_ENV = 'test';
 process.env.SQLITE_DB_PATH = ':memory:';
 
-import { createApp } from '../server.js';
+import express from 'express';
+import { createApp, createRateLimiter } from '../server.js';
 import { closeHistoryStore } from '../server/historyStore.js';
 
 let server: http.Server;
@@ -37,13 +38,17 @@ after(async () => {
   closeHistoryStore();
 });
 
-test('GET /api/health returns nominal status and hardened headers', async () => {
+test('GET /api/health returns nominal status, CSP, and hardened security headers', async () => {
   const res = await fetch(`${baseUrl}/api/health`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.equal(res.headers.get('x-powered-by'), null);
   assert.equal(res.headers.get('x-frame-options'), null);
+
+  const csp = res.headers.get('content-security-policy') || '';
+  assert.ok(csp.includes("default-src 'self'"), `Expected default-src 'self' in CSP, got: ${csp}`);
+  assert.ok(csp.includes("object-src 'none'"), `Expected object-src 'none' in CSP, got: ${csp}`);
 
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.status, 'nominal');
@@ -95,6 +100,53 @@ test('GET /api/space-weather, /api/history, /api/explain, and /api/404 obey cont
   assert.ok(malformed.headers.get('content-type')?.includes('application/json'));
   const malformedBody = (await malformed.json()) as { error?: string };
   assert.equal(malformedBody.error, 'Malformed JSON request body.');
+
+  // Additional routes: models, api-catalog, invalid aurora coords, unconfigured local LLM, invalid imagery channel
+  const modelsRes = await fetch(`${baseUrl}/api/models`);
+  assert.equal(modelsRes.status, 200);
+  const modelsBody = (await modelsRes.json()) as { models: unknown[] };
+  assert.ok(Array.isArray(modelsBody.models) && modelsBody.models.length > 0);
+
+  const catalogRes = await fetch(`${baseUrl}/api/api-catalog`);
+  assert.equal(catalogRes.status, 200);
+  const catalogBody = (await catalogRes.json()) as { relevant: unknown[]; summary: { totalScanned?: number } };
+  assert.ok(Array.isArray(catalogBody.relevant) && catalogBody.summary);
+
+  const badAuroraRes = await fetch(`${baseUrl}/api/aurora?lat=120&lon=10`);
+  assert.equal(badAuroraRes.status, 400);
+
+  const invalidImgRes = await fetch(`${baseUrl}/api/noaa-imagery/invalid-channel`);
+  assert.equal(invalidImgRes.status, 404);
+});
+
+test('Proxy trust isolates rate limit buckets per X-Forwarded-For client IP', async () => {
+  const rlApp = express();
+  rlApp.set('trust proxy', 1);
+  rlApp.get('/rl-test', createRateLimiter(2, 60_000, 'test-scope'), (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  const rlServer = await new Promise<http.Server>((resolve) => {
+    const s = rlApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  try {
+    const addr = rlServer.address() as { port: number };
+    const url = `http://127.0.0.1:${addr.port}/rl-test`;
+
+    const r1 = await fetch(url, { headers: { 'X-Forwarded-For': '203.0.113.10' } });
+    const r2 = await fetch(url, { headers: { 'X-Forwarded-For': '203.0.113.10' } });
+    const r3 = await fetch(url, { headers: { 'X-Forwarded-For': '203.0.113.10' } });
+    const otherUser = await fetch(url, { headers: { 'X-Forwarded-For': '198.51.100.42' } });
+
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(r3.status, 429);
+    assert.ok(r3.headers.get('retry-after'));
+    assert.equal(r3.headers.get('x-ratelimit-store'), 'memory');
+    assert.equal(otherUser.status, 200, 'Different forwarded client IP must have an independent rate-limit bucket');
+  } finally {
+    await new Promise<void>((resolve) => rlServer.close(() => resolve()));
+  }
 });
 
 test('GET /api/package/manifest and /api/package/download serve valid reproducible ZIP', async () => {
@@ -114,8 +166,8 @@ test('GET /api/package/manifest and /api/package/download serve valid reproducib
 });
 
 test('Compiled production bundle starts cleanly, enforces CORS allowlist, and exits 0 on SIGTERM', async () => {
-  const bundlePath = path.resolve(process.cwd(), 'dist-server', 'server.mjs');
-  fs.mkdirSync(path.dirname(bundlePath), { recursive: true });
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), '.tmp-prod-test-'));
+  const bundlePath = path.join(tmpDir, 'server.mjs');
   await esbuild.build({
     entryPoints: [path.resolve(process.cwd(), 'server.ts')],
     bundle: true,
@@ -125,7 +177,6 @@ test('Compiled production bundle starts cleanly, enforces CORS allowlist, and ex
     outfile: bundlePath,
   });
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-prod-test-'));
   const dbPath = path.join(tmpDir, 'prod.sqlite');
   const port = 3400 + Math.floor(Math.random() * 400);
   const child = spawn(process.execPath, [bundlePath], {

@@ -1,4 +1,5 @@
 import express from 'express';
+import helmet from 'helmet';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { getSpaceWeatherSnapshot } from './server/spaceWeatherService.js';
@@ -17,41 +18,138 @@ interface RateEntry {
   resetAtMs: number;
 }
 
-function createRateLimiter(maxRequests: number, windowMs: number) {
+const MAX_RATE_BUCKETS = 2000;
+
+async function incrementUpstashCounter(
+  restUrl: string,
+  restToken: string,
+  key: string,
+  windowMs: number
+): Promise<{ count: number; ttlMs: number } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    const cleanBase = restUrl.replace(/\/+$/, '');
+    const res = await fetch(`${cleanBase}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${restToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', key],
+        ['PTTL', key],
+      ]),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{ result?: number }>;
+    const count = Number(data?.[0]?.result);
+    let ttlMs = Number(data?.[1]?.result);
+    if (!Number.isFinite(count)) return null;
+    if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+      ttlMs = windowMs;
+      await fetch(`${cleanBase}/pexpire/${encodeURIComponent(key)}/${windowMs}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${restToken}` },
+        signal: controller.signal,
+      }).catch(() => undefined);
+    }
+    return { count, ttlMs };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function createRateLimiter(maxRequests: number, windowMs: number, scope = 'api') {
   const buckets = new Map<string, RateEntry>();
-  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  return async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
-    if (buckets.size > 1000) {
+    const upstashUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+    const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+    if (upstashUrl && upstashToken && upstashUrl.startsWith('https://')) {
+      const remoteKey = `cd:rl:${scope}:${clientIp}`;
+      const remote = await incrementUpstashCounter(upstashUrl, upstashToken, remoteKey, windowMs);
+      if (remote) {
+        const remaining = Math.max(0, maxRequests - remote.count);
+        res.setHeader('X-RateLimit-Limit', String(maxRequests));
+        res.setHeader('X-RateLimit-Remaining', String(remaining));
+        res.setHeader('X-RateLimit-Store', 'distributed-rest');
+        if (remote.count > maxRequests) {
+          res.setHeader('Retry-After', String(Math.max(1, Math.ceil(remote.ttlMs / 1000))));
+          return res.status(429).json({ error: 'Rate limit exceeded. Please wait before retrying.' });
+        }
+        return next();
+      }
+    }
+
+    if (buckets.size > MAX_RATE_BUCKETS) {
       for (const [k, v] of buckets) {
         if (now >= v.resetAtMs) buckets.delete(k);
       }
+      if (buckets.size > MAX_RATE_BUCKETS) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey) buckets.delete(oldestKey);
+      }
     }
-    const entry = buckets.get(ip);
+    const entry = buckets.get(clientIp);
     if (!entry || now >= entry.resetAtMs) {
-      buckets.set(ip, { count: 1, resetAtMs: now + windowMs });
+      buckets.set(clientIp, { count: 1, resetAtMs: now + windowMs });
+      res.setHeader('X-RateLimit-Limit', String(maxRequests));
+      res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - 1)));
+      res.setHeader('X-RateLimit-Store', 'memory');
       return next();
     }
     if (entry.count >= maxRequests) {
-      res.setHeader('Retry-After', String(Math.ceil((entry.resetAtMs - now) / 1000)));
+      res.setHeader('X-RateLimit-Limit', String(maxRequests));
+      res.setHeader('X-RateLimit-Remaining', '0');
+      res.setHeader('X-RateLimit-Store', 'memory');
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((entry.resetAtMs - now) / 1000))));
       return res.status(429).json({ error: 'Rate limit exceeded. Please wait before retrying.' });
     }
     entry.count += 1;
+    res.setHeader('X-RateLimit-Limit', String(maxRequests));
+    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - entry.count)));
+    res.setHeader('X-RateLimit-Store', 'memory');
     return next();
   };
 }
 
 export async function createApp() {
   const app = express();
+  // Trust the first proxy hop (Vercel / Cloud Run / Nginx) so req.ip reflects the caller IP, not the proxy IP
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
 
-  // Baseline security headers (without X-Frame-Options so preview iframes work)
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
+  const isProd = process.env.NODE_ENV === 'production';
+  // Helmet baseline headers + Content Security Policy (X-Frame-Options disabled so preview iframes work)
+  app.use(
+    helmet({
+      frameguard: false,
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: 'same-site' },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'self'"],
+          baseUri: ["'self'"],
+          objectSrc: ["'none'"],
+          scriptSrc: isProd ? ["'self'"] : ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
+          formAction: ["'self'"],
+        },
+      },
+    })
+  );
 
   // Strict production CORS allowlist (same-origin requests always allowed)
   const allowedOrigins = new Set(
@@ -114,8 +212,9 @@ export async function createApp() {
     });
   }
 
-  const explainLimiter = createRateLimiter(20, 60_000);
-  const refreshLimiter = createRateLimiter(12, 60_000);
+  const explainLimiter = createRateLimiter(20, 60_000, 'explain');
+  const refreshLimiter = createRateLimiter(12, 60_000, 'refresh');
+  const downloadLimiter = createRateLimiter(20, 60_000, 'download');
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -137,8 +236,8 @@ export async function createApp() {
       const snapshot = await getSpaceWeatherSnapshot(forceRefresh);
       res.json(snapshot);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unable to fetch telemetry';
-      res.status(500).json({ error: msg });
+      console.error('Space weather telemetry error:', err);
+      res.status(500).json({ error: 'Space weather telemetry is temporarily unavailable.' });
     }
   });
 
@@ -148,8 +247,8 @@ export async function createApp() {
       const limit = Number.isFinite(rawLimit) ? rawLimit : 48;
       res.json(queryRecentHistory(limit));
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unable to read historical observations';
-      res.status(500).json({ error: msg });
+      console.error('History query error:', err);
+      res.status(500).json({ error: 'Historical observation records are temporarily unavailable.' });
     }
   });
 
@@ -182,8 +281,8 @@ export async function createApp() {
 
       res.json(explanation);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Explanation generation failed';
-      res.status(500).json({ error: msg });
+      console.error('Explain route error:', err);
+      res.status(500).json({ error: 'Unable to generate scientific explanation at this time.' });
     }
   });
 
@@ -195,8 +294,8 @@ export async function createApp() {
       const snapshot = await getSpaceWeatherSnapshot(false);
       res.json(evaluateSnapshotLogic(snapshot));
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Logic evaluation failed';
-      res.status(500).json({ error: msg });
+      console.error('Logic evaluation error:', err);
+      res.status(500).json({ error: 'Logic evaluation is temporarily unavailable.' });
     }
   });
 
@@ -205,12 +304,12 @@ export async function createApp() {
       const { manifest } = await getDeliverablePackage();
       res.json(manifest);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Manifest unavailable';
-      res.status(500).json({ error: msg });
+      console.error('Package manifest error:', err);
+      res.status(500).json({ error: 'Package manifest is temporarily unavailable.' });
     }
   });
 
-  app.get('/api/package/download', async (_req, res) => {
+  app.get('/api/package/download', downloadLimiter, async (_req, res) => {
     try {
       const { buffer, manifest } = await getDeliverablePackage();
       res.setHeader('Content-Type', 'application/zip');
@@ -218,8 +317,8 @@ export async function createApp() {
       res.setHeader('Content-Length', String(buffer.length));
       res.send(buffer);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Archive download failed';
-      res.status(500).json({ error: msg });
+      console.error('Archive download error:', err);
+      res.status(500).json({ error: 'Archive download is temporarily unavailable.' });
     }
   });
 

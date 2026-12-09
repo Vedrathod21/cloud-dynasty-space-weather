@@ -162,10 +162,26 @@ export const AuroraParticleField: React.FC<AuroraParticleFieldProps> = ({
       }
     };
 
+    let isReduced = Boolean(motionQuery?.matches);
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      isReduced = e.matches;
+      if (isReduced) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(rafId);
+      } else {
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
+    };
+    motionQuery?.addEventListener?.('change', onMotionChange);
+
     window.addEventListener('resize', resize);
-    rafId = window.requestAnimationFrame(renderFrame);
+    if (!isReduced) {
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
 
     return () => {
+      motionQuery?.removeEventListener?.('change', onMotionChange);
       window.removeEventListener('resize', resize);
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(rafId);

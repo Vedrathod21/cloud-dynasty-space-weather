@@ -144,15 +144,19 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
     <div className="mt-6 rounded-[14px] border border-[#252F3D] bg-[#080F1D]/90 p-5 md:p-6 space-y-5 cd-glow-surface">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#252F3D]">
         <div className="space-y-1.5">
-          <p className="font-cd-mono text-[11px] tracking-[0.16em] text-[#C8A96B]">
-            RIGHT NOW IN SPACE WEATHER · DETERMINISTIC BRIEF
-          </p>
+          <div className="flex flex-wrap items-center gap-2 font-cd-mono text-[11px]">
+            <span className="text-[#C8A96B] tracking-[0.16em]">
+              RIGHT NOW IN SPACE WEATHER · VISITOR PATH
+            </span>
+            <span aria-hidden="true" className="text-[#A3ADBB]">·</span>
+            <span className="text-[#C8A96B]">Our explanation</span>
+          </div>
           <p className="text-sm md:text-base text-[#F4F3EF] leading-relaxed max-w-4xl">
             {plainSummary}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#030509] border border-[#252F3D] self-start shrink-0">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#030509] border border-[#252F3D] self-start shrink-0" role="group" aria-label="Choose visitor perspective">
           {([
             { id: 'explorer', label: 'Explorer', icon: Compass },
             { id: 'student', label: 'Student', icon: BookOpen },
@@ -164,6 +168,7 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={lens === item.id}
                 onClick={() => {
                   setLens(item.id);
                   const d = lensDetails[item.id].depth;
@@ -172,7 +177,7 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[7px] transition-colors whitespace-nowrap shrink-0 ${
                   lens === item.id
                     ? 'bg-[#101827] text-[#C8A96B] border border-[#C8A96B]/45'
-                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                    : 'text-[#A3ADBB] hover:text-[#F4F3EF]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

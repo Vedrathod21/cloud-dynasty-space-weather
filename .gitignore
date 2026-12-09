@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-server/
+coverage/
+public/downloads/
+*.zip
+.env
+.env.local
+data/*.sqlite*
+!data/api-library-2026-12-08.json
+package-lock.json
+.tmp-prod-test-*/
+.DS_Store

@@ -121,7 +121,11 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
 
         {/* Provider Cascade & Audience Level Switches */}
         <div className="flex flex-wrap items-center gap-3 self-start">
-          <div className="flex items-center gap-1 p-1 rounded-[10px] bg-[#080F1D] border border-[#252F3D]">
+          <div
+            role="group"
+            aria-label="AI explanation engine preference"
+            className="flex items-center gap-1 p-1 rounded-[10px] bg-[#080F1D] border border-[#252F3D]"
+          >
             {([
               { id: 'auto', label: 'Auto Switch' },
               { id: 'gemini', label: 'Gemini Free' },
@@ -130,6 +134,7 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={providerPreference === opt.id}
                 onClick={() => {
                   setProviderPref(opt.id);
                   onGenerateExplanation({
@@ -142,7 +147,7 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
                 className={`px-3 py-1.5 text-xs font-medium rounded-[7px] whitespace-nowrap shrink-0 transition-colors ${
                   providerPreference === opt.id
                     ? 'bg-[#101827] text-[#C8A96B] border border-[#C8A96B]/50'
-                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                    : 'text-[#A3ADBB] hover:text-[#F4F3EF]'
                 }`}
               >
                 {opt.label}
@@ -150,11 +155,16 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-[10px] bg-[#080F1D] border border-[#252F3D]">
+          <div
+            role="group"
+            aria-label="Scientific explanation depth"
+            className="flex items-center gap-1 p-1 rounded-[10px] bg-[#080F1D] border border-[#252F3D]"
+          >
             {(['beginner', 'intermediate', 'advanced'] as const).map((lvl) => (
               <button
                 key={lvl}
                 type="button"
+                aria-pressed={audienceLevel === lvl}
                 onClick={() => {
                   setAudienceLevel(lvl);
                   onGenerateExplanation({
@@ -167,7 +177,7 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
                 className={`px-3 py-1.5 text-xs font-medium rounded-[7px] capitalize whitespace-nowrap shrink-0 transition-colors ${
                   audienceLevel === lvl
                     ? 'bg-[#101827] text-[#F4F3EF] border border-[#C8A96B]/50'
-                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                    : 'text-[#A3ADBB] hover:text-[#F4F3EF]'
                 }`}
               >
                 {lvl}
@@ -198,7 +208,7 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
                   ? `Ask about "${selectedEvent.title}" or solar-terrestrial effects...`
                   : 'Ask how solar flares, CMEs, or Kp storms interact with Earth technology...'
               }
-              className="w-full px-4 py-2.5 text-sm rounded-[10px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] placeholder:text-[#929CAB] focus:outline-none focus:border-[#C8A96B]"
+              className="w-full px-4 py-2.5 text-sm rounded-[10px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] placeholder:text-[#A3ADBB] focus:border-[#C8A96B]"
             />
           </div>
           <button
@@ -284,7 +294,10 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 space-y-5">
               <div>
-                <p className="font-cd-mono text-xs text-[#C8A96B] mb-1">PLAIN-LANGUAGE BRIEFING</p>
+                <div className="flex items-center justify-between gap-2 font-cd-mono text-xs mb-1">
+                  <span className="text-[#C8A96B]">PLAIN-LANGUAGE BRIEFING</span>
+                  <span className="text-[#C8A96B]">Our explanation</span>
+                </div>
                 <h3 className="font-cd-heading text-2xl font-semibold text-[#F4F3EF]">
                   {explanation.eventTitle}
                 </h3>
@@ -303,9 +316,10 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
 
             <div className="lg:col-span-5 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 space-y-5">
               <div>
-                <p className="font-cd-mono text-xs text-[#C8A96B] mb-1.5">
-                  OBSERVED TELEMETRY VS. OFFICIAL FORECAST
-                </p>
+                <div className="flex items-center justify-between gap-2 font-cd-mono text-xs mb-1.5">
+                  <span className="text-[#C8A96B]">OBSERVED TELEMETRY VS. OFFICIAL FORECAST</span>
+                  <span className="text-[#C8A96B]">Our explanation</span>
+                </div>
                 <p className="text-sm text-[#D9E0E8]/90 leading-relaxed">
                   {explanation.observedVsForecast}
                 </p>
@@ -313,10 +327,10 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
 
               <div className="pt-4 border-t border-[#252F3D]">
                 <p className="font-cd-mono text-xs text-[#AAB7C8] mb-1.5">UNCERTAINTY &amp; SCOPE GUARDRAILS</p>
-                <p className="text-xs text-[#929CAB] leading-relaxed">
+                <p className="text-xs text-[#A3ADBB] leading-relaxed">
                   {explanation.uncertaintyAndLimits}
                 </p>
-                <p className="font-cd-mono text-[11px] text-[#929CAB] mt-3">
+                <p className="font-cd-mono text-[11px] text-[#A3ADBB] mt-3">
                   Sources: {explanation.sourcesCited.join(' · ')}
                 </p>
               </div>
@@ -335,14 +349,15 @@ export const AiExplainerPanel: React.FC<AiExplainerPanelProps> = ({
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <Icon className="w-4 h-4 text-[#C8A96B]" />
-                      <span className="font-cd-mono text-xs text-[#D9E0E8]">
-                        Level: {card.data.statusLevel}
-                      </span>
+                      <span className="font-cd-mono text-[11px] text-[#C8A96B]">Our explanation</span>
                     </div>
-                    <h4 className="text-sm font-semibold text-[#F4F3EF] mb-2">{card.title}</h4>
+                    <h4 className="text-sm font-semibold text-[#F4F3EF] mb-1">{card.title}</h4>
+                    <p className="font-cd-mono text-[11px] text-[#D9E0E8] mb-2">
+                      Level: {card.data.statusLevel}
+                    </p>
                     <p className="text-xs text-[#D9E0E8]/85 leading-relaxed">{card.data.explanation}</p>
                   </div>
-                  <p className="text-[11px] text-[#929CAB] mt-4 pt-3 border-t border-[#252F3D]">
+                  <p className="text-[11px] text-[#A3ADBB] mt-4 pt-3 border-t border-[#252F3D]">
                     {card.data.operationalNote}
                   </p>
                 </div>

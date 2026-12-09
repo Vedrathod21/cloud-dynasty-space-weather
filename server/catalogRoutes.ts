@@ -67,7 +67,8 @@ export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void 
     try {
       res.json(getCatalogPayload());
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'catalog unavailable' });
+      console.error('API catalog error:', err);
+      res.status(500).json({ error: 'API catalog is temporarily unavailable.' });
     }
   });
 
@@ -79,7 +80,8 @@ export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void 
       res.json(await computeAuroraConditions({ lat, lon, kp: kp.kp, kpProvenance: kp.provenance, fetchImpl: deps.fetchImpl, openMeteoUrl: deps.openMeteoUrl }));
     } catch (err) {
       if (err instanceof RangeError) return res.status(400).json({ error: err.message });
-      res.status(500).json({ error: err instanceof Error ? err.message : 'aurora conditions failed' });
+      console.error('Aurora conditions error:', err);
+      res.status(500).json({ error: 'Unable to compute sky and aurora conditions.' });
     }
   });
 
@@ -103,7 +105,8 @@ export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void 
       const allowedKp = [kp?.kp, snapshot?.analytics?.maxKp24h].filter((v): v is number => typeof v === 'number');
       res.json(await generateLocalExplanation({ config: cfg, telemetry, allowedKp, audienceLevel, fetchImpl: deps.fetchImpl }));
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'local explanation failed', fallbackEndpoint: '/api/explain' });
+      console.error('Local LLM explanation error:', err);
+      res.status(502).json({ error: 'Local explanation service is temporarily unavailable.', fallbackEndpoint: '/api/explain' });
     }
   });
 }
