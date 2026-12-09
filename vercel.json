@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "vite",
+      "buildCommand": "npx vite build",
+      "outputDirectory": "dist"
+    },
+    "api": {
+      "root": ".",
+      "framework": "express",
+      "entrypoint": "vercel-server.ts",
+      "buildCommand": "npm run build:package"
+    },
+    "backend-fastapi": {
+      "root": "backend-fastapi",
+      "framework": "fastapi",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
+}

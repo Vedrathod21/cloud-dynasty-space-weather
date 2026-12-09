@@ -1,4 +1,5 @@
 """Cloud Dynasty Space Weather Intelligence — FastAPI Service (Team 03)."""
+import os
 from datetime import datetime, timezone
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,9 +16,18 @@ app = FastAPI(
     docs_url="/docs",
 )
 
+_cors_origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+for _extra in (os.getenv("ALLOWED_ORIGINS") or "").split(","):
+    if _extra.strip():
+        _cors_origins.append(_extra.strip())
+for _vercel_host_var in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _host = (os.getenv(_vercel_host_var) or "").strip()
+    if _host:
+        _cors_origins.append(f"https://{_host}")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=list(dict.fromkeys(_cors_origins)),
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )

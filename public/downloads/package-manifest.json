@@ -1,9 +1,9 @@
 {
   "filename": "cloud-dynasty-space-weather-package.zip",
   "downloadUrl": "/api/package/download",
-  "generatedAtUtc": "2026-12-09T16:13:24.019Z",
-  "totalFiles": 93,
-  "totalSizeBytes": 250601,
+  "generatedAtUtc": "2026-12-09T16:28:58.315Z",
+  "totalFiles": 95,
+  "totalSizeBytes": 251627,
   "items": [
     {
       "path": "package.json",
@@ -39,7 +39,19 @@
       "path": ".env.example",
       "category": "App Root & Build",
       "description": "Environment variable template (no private secrets)",
-      "sizeBytes": 964
+      "sizeBytes": 317
+    },
+    {
+      "path": "vercel.json",
+      "category": "DevOps & CI/CD",
+      "description": "Vercel multi-service deployment and routing configuration",
+      "sizeBytes": 708
+    },
+    {
+      "path": "vercel-server.ts",
+      "category": "Backend (Node/TS)",
+      "description": "Vercel Express service entrypoint",
+      "sizeBytes": 409
     },
     {
       "path": "Dockerfile",
@@ -165,7 +177,7 @@
       "path": "server.ts",
       "category": "Backend (Node/TS)",
       "description": "Full-stack Express + Vite server entry point with REST APIs, headers, rate limits & shutdown",
-      "sizeBytes": 9907
+      "sizeBytes": 10176
     },
     {
       "path": "server/scientificEngine.ts",
@@ -177,7 +189,7 @@
       "path": "server/historyStore.ts",
       "category": "Backend (Node/TS)",
       "description": "Node 22 built-in SQLite WAL historical store with provenance enforcement & retention pruning",
-      "sizeBytes": 12443
+      "sizeBytes": 15239
     },
     {
       "path": "server/spaceWeatherService.ts",
@@ -231,7 +243,7 @@
       "path": "server/packageBuilder.ts",
       "category": "Backend (Node/TS)",
       "description": "Reproducible ZIP archive & manifest builder",
-      "sizeBytes": 37811
+      "sizeBytes": 38226
     },
     {
       "path": "server/buildPackageCli.ts",
@@ -315,7 +327,7 @@
       "path": "backend-fastapi/main.py",
       "category": "Backend (FastAPI)",
       "description": "Functional Python FastAPI service with /api/health, /api/space-weather, /api/explain",
-      "sizeBytes": 2098
+      "sizeBytes": 2483
     },
     {
       "path": "backend-fastapi/models.py",

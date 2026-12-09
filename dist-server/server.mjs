@@ -140,13 +140,29 @@ function computeRolling24hKpMax(kpSeries, referenceTimeUtc, allowedProvenance = 
 
 // server/historyStore.ts
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 var dbInstance = null;
+var FALLBACK_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at_utc TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS solar_wind_history (timestamp_utc TEXT NOT NULL, source TEXT NOT NULL, speed_kms INTEGER NOT NULL, density_cm3 REAL NOT NULL, bz_nt REAL NOT NULL, bt_nt REAL NOT NULL, provenance TEXT NOT NULL CHECK (provenance IN ('OBSERVED', 'STALE')), ingested_at_utc TEXT NOT NULL, PRIMARY KEY (timestamp_utc, source));
+CREATE INDEX IF NOT EXISTS idx_solar_wind_ts ON solar_wind_history (timestamp_utc DESC);
+CREATE TABLE IF NOT EXISTS kp_history (timestamp_utc TEXT NOT NULL, source TEXT NOT NULL, kp_value REAL NOT NULL, status TEXT NOT NULL, g_scale TEXT NOT NULL, provenance TEXT NOT NULL CHECK (provenance IN ('OBSERVED', 'FORECAST', 'STALE')), ingested_at_utc TEXT NOT NULL, PRIMARY KEY (timestamp_utc, source));
+CREATE INDEX IF NOT EXISTS idx_kp_ts ON kp_history (timestamp_utc DESC);
+CREATE TABLE IF NOT EXISTS goes_xray_history (timestamp_utc TEXT NOT NULL, satellite INTEGER NOT NULL, energy_channel TEXT NOT NULL, flux_wm2 REAL NOT NULL, flare_class TEXT NOT NULL, r_scale_level INTEGER NOT NULL, provenance TEXT NOT NULL CHECK (provenance IN ('OBSERVED', 'STALE')), ingested_at_utc TEXT NOT NULL, PRIMARY KEY (timestamp_utc, satellite, energy_channel));
+CREATE INDEX IF NOT EXISTS idx_goes_xray_ts ON goes_xray_history (timestamp_utc DESC);
+CREATE TABLE IF NOT EXISTS goes_proton_history (timestamp_utc TEXT NOT NULL, satellite INTEGER NOT NULL, energy_channel TEXT NOT NULL, flux_pfu REAL NOT NULL, s_scale_level INTEGER NOT NULL, provenance TEXT NOT NULL CHECK (provenance IN ('OBSERVED', 'STALE')), ingested_at_utc TEXT NOT NULL, PRIMARY KEY (timestamp_utc, satellite, energy_channel));
+CREATE INDEX IF NOT EXISTS idx_goes_proton_ts ON goes_proton_history (timestamp_utc DESC);
+CREATE TABLE IF NOT EXISTS solar_events_history (event_id TEXT PRIMARY KEY, source TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, official_classification TEXT NOT NULL, severity_scale TEXT NOT NULL, severity_rank INTEGER NOT NULL, start_time_utc TEXT NOT NULL, peak_time_utc TEXT, measured_speed_kms INTEGER, kp_index REAL, summary_note TEXT NOT NULL, source_url TEXT NOT NULL, provenance TEXT NOT NULL CHECK (provenance IN ('OBSERVED', 'FORECAST', 'STALE')), ingested_at_utc TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_events_start_ts ON solar_events_history (start_time_utc DESC);
+CREATE TABLE IF NOT EXISTS ingestion_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, fetched_at_utc TEXT NOT NULL, freshness_status TEXT NOT NULL, datasets_json TEXT NOT NULL);
+`;
 function resolveDbPath() {
   const configured = process.env.SQLITE_DB_PATH?.trim();
   if (configured === ":memory:") return ":memory:";
   if (configured) return path.resolve(process.cwd(), configured);
+  if (process.env.VERCEL) return path.join(os.tmpdir(), "space_weather_history.sqlite");
   return path.resolve(process.cwd(), "data", "space_weather_history.sqlite");
 }
 function initHistoryStore() {
@@ -160,7 +176,7 @@ function initHistoryStore() {
     db.exec("PRAGMA journal_mode = WAL;");
     db.exec("PRAGMA synchronous = NORMAL;");
     const migrationPath = path.resolve(process.cwd(), "migrations", "001_initial_schema.sql");
-    const migrationSql = fs.readFileSync(migrationPath, "utf8");
+    const migrationSql = fs.existsSync(migrationPath) ? fs.readFileSync(migrationPath, "utf8") : FALLBACK_SCHEMA_SQL;
     db.exec(migrationSql);
     const recordMigration = db.prepare(
       "INSERT OR IGNORE INTO schema_migrations (version, applied_at_utc) VALUES (?, ?)"
@@ -2293,6 +2309,8 @@ var SOURCE_FILES_ALLOWLIST = [
   { relPath: "metadata.json", category: "App Root & Build", description: "Application capability and identity manifest" },
   { relPath: ".env.example", category: "App Root & Build", description: "Environment variable template (no private secrets)" },
   { relPath: ".gitignore", category: "App Root & Build", description: "Git exclusion configuration" },
+  { relPath: "vercel.json", category: "DevOps & CI/CD", description: "Vercel multi-service deployment and routing configuration" },
+  { relPath: "vercel-server.ts", category: "Backend (Node/TS)", description: "Vercel Express service entrypoint" },
   { relPath: "Dockerfile", category: "DevOps & CI/CD", description: "Production multi-stage container build running compiled dist-server/server.mjs" },
   { relPath: "migrations/001_initial_schema.sql", category: "Database & Persistence", description: "SQLite schema migration for historical telemetry, events & ingestion audit logs" },
   { relPath: "data/api-library-2026-12-08.json", category: "Database & Persistence", description: "Curated external API library catalog used by /api/api-catalog" },
@@ -2766,14 +2784,10 @@ async function buildDeliverablePackage() {
     compressionOptions: { level: 6 }
   });
   const outputDir = path2.resolve(process.cwd(), "public", "downloads");
-  fs2.mkdirSync(outputDir, { recursive: true });
   const filename = "cloud-dynasty-space-weather-package.zip";
   const outputPath = path2.join(outputDir, filename);
   const finalDownloadPath = path2.join(outputDir, "cloud-dynasty-space-weather-package-final.zip");
   const rootFinalPath = path2.resolve(process.cwd(), "cloud-dynasty-space-weather-package-final.zip");
-  fs2.writeFileSync(outputPath, buffer);
-  fs2.writeFileSync(finalDownloadPath, buffer);
-  fs2.writeFileSync(rootFinalPath, buffer);
   const manifest = {
     filename,
     downloadUrl: "/api/package/download",
@@ -2782,7 +2796,18 @@ async function buildDeliverablePackage() {
     totalSizeBytes: buffer.length,
     items
   };
-  fs2.writeFileSync(path2.join(outputDir, "package-manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+  try {
+    fs2.mkdirSync(outputDir, { recursive: true });
+    fs2.writeFileSync(outputPath, buffer);
+    fs2.writeFileSync(finalDownloadPath, buffer);
+    fs2.writeFileSync(rootFinalPath, buffer);
+    fs2.writeFileSync(path2.join(outputDir, "package-manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+  } catch (err) {
+    const code = err?.code;
+    if (code !== "EROFS" && code !== "EACCES") {
+      throw err;
+    }
+  }
   cachedZipBuffer = buffer;
   cachedManifest = manifest;
   return { buffer, manifest, outputPath };
@@ -3311,6 +3336,12 @@ async function createApp() {
   if (process.env.APP_URL && process.env.APP_URL !== "MY_APP_URL") {
     allowedOrigins.add(process.env.APP_URL.trim());
   }
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_URL.trim()}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`);
+  }
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     const isAllowed = !origin || process.env.NODE_ENV !== "production" || allowedOrigins.has(origin);
@@ -3447,7 +3478,7 @@ async function createApp() {
       appType: "spa"
     });
     app.use(vite.middlewares);
-  } else if (process.env.NODE_ENV === "production") {
+  } else if (process.env.NODE_ENV === "production" && !process.env.VERCEL) {
     const distDir = path4.resolve(process.cwd(), "dist");
     app.use(express.static(distDir));
     app.get("*", (_req, res) => {

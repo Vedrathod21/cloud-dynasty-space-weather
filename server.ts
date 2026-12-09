@@ -63,6 +63,12 @@ export async function createApp() {
   if (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL') {
     allowedOrigins.add(process.env.APP_URL.trim());
   }
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_URL.trim()}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`);
+  }
 
   app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -230,7 +236,7 @@ export async function createApp() {
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else if (process.env.NODE_ENV === 'production') {
+  } else if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {

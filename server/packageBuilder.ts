@@ -35,6 +35,8 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'metadata.json', category: 'App Root & Build', description: 'Application capability and identity manifest' },
   { relPath: '.env.example', category: 'App Root & Build', description: 'Environment variable template (no private secrets)' },
   { relPath: '.gitignore', category: 'App Root & Build', description: 'Git exclusion configuration' },
+  { relPath: 'vercel.json', category: 'DevOps & CI/CD', description: 'Vercel multi-service deployment and routing configuration' },
+  { relPath: 'vercel-server.ts', category: 'Backend (Node/TS)', description: 'Vercel Express service entrypoint' },
   { relPath: 'Dockerfile', category: 'DevOps & CI/CD', description: 'Production multi-stage container build running compiled dist-server/server.mjs' },
   { relPath: 'migrations/001_initial_schema.sql', category: 'Database & Persistence', description: 'SQLite schema migration for historical telemetry, events & ingestion audit logs' },
   { relPath: 'data/api-library-2026-12-08.json', category: 'Database & Persistence', description: 'Curated external API library catalog used by /api/api-catalog' },
@@ -543,14 +545,10 @@ export async function buildDeliverablePackage(): Promise<{
   });
 
   const outputDir = path.resolve(process.cwd(), 'public', 'downloads');
-  fs.mkdirSync(outputDir, { recursive: true });
   const filename = 'cloud-dynasty-space-weather-package.zip';
   const outputPath = path.join(outputDir, filename);
   const finalDownloadPath = path.join(outputDir, 'cloud-dynasty-space-weather-package-final.zip');
   const rootFinalPath = path.resolve(process.cwd(), 'cloud-dynasty-space-weather-package-final.zip');
-  fs.writeFileSync(outputPath, buffer);
-  fs.writeFileSync(finalDownloadPath, buffer);
-  fs.writeFileSync(rootFinalPath, buffer);
 
   const manifest: PackageManifest = {
     filename,
@@ -561,7 +559,18 @@ export async function buildDeliverablePackage(): Promise<{
     items,
   };
 
-  fs.writeFileSync(path.join(outputDir, 'package-manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  try {
+    fs.mkdirSync(outputDir, { recursive: true });
+    fs.writeFileSync(outputPath, buffer);
+    fs.writeFileSync(finalDownloadPath, buffer);
+    fs.writeFileSync(rootFinalPath, buffer);
+    fs.writeFileSync(path.join(outputDir, 'package-manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code !== 'EROFS' && code !== 'EACCES') {
+      throw err;
+    }
+  }
 
   cachedZipBuffer = buffer;
   cachedManifest = manifest;
