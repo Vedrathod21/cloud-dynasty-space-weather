@@ -17,6 +17,7 @@ export interface MinimalApp {
 export interface CatalogDeps {
   getSnapshot: () => Promise<any>;
   limiter?: Handler;
+  readLimiter?: Handler;
   fetchImpl?: typeof fetch;
   env?: NodeJS.ProcessEnv;
   libraryPath?: string;
@@ -48,13 +49,23 @@ export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void 
     return cachedCatalogPayload;
   };
   const limit: Handler = deps.limiter ?? ((_req, _res, next) => next && next());
+  const readLimit: Handler = deps.readLimiter ?? limit;
 
-  app.get('/api/models', (req, res) => {
-    const task = TASKS.includes(req.query?.task) ? (req.query.task as ModelTask) : undefined;
+  app.get('/api/models', readLimit, (req, res) => {
+    const rawTask = req.query?.task;
+    if (rawTask !== undefined && !TASKS.includes(rawTask as ModelTask)) {
+      return res.status(400).json({ error: `Unsupported task filter. Allowed values: ${TASKS.join(', ')}` });
+    }
+    const task = rawTask ? (rawTask as ModelTask) : undefined;
     const hasGpu = req.query?.hasGpu === 'true';
-    const memoryGb = Math.min(Math.max(Number(req.query?.memoryGb) || 8, 1), 1024);
+    const rawMem = req.query?.memoryGb;
+    const parsedMem = rawMem !== undefined ? Number(rawMem) : 8;
+    if (!Number.isFinite(parsedMem) || parsedMem <= 0) {
+      return res.status(400).json({ error: 'memoryGb must be a positive finite number.' });
+    }
+    const memoryGb = Math.min(Math.max(parsedMem, 1), 1024);
     const models = listModels({ task, includeUnverified: req.query?.includeUnverified === 'true' });
-    res.json({
+    return res.json({
       count: listModels({ task }).length,
       models: models.map((m) => ({ ...m, estMemoryGb: estimateMemoryGb(m.paramsB) })),
       recommendation: recommendModel(task ?? 'explain', { hasGpu, memoryGb }),
@@ -63,7 +74,7 @@ export function registerCatalogRoutes(app: MinimalApp, deps: CatalogDeps): void 
     });
   });
 
-  app.get('/api/api-catalog', (_req, res) => {
+  app.get('/api/api-catalog', readLimit, (_req, res) => {
     try {
       res.json(getCatalogPayload());
     } catch (err) {

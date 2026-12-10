@@ -250,11 +250,12 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
 
               <div>
                 <p className="text-sm font-medium text-[#080F1D] mb-2">Embedded Interplanetary Magnetic Field (Bz)</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Embedded interplanetary magnetic field orientation">
                   {(['Southward (-12 nT)', 'Neutral (0 nT)', 'Northward (+8 nT)'] as const).map((option) => (
                     <button
                       key={option}
                       type="button"
+                      aria-pressed={bzPolarity === option}
                       onClick={() => setBzPolarity(option)}
                       className={`px-3.5 py-2 text-xs font-medium rounded-[8px] border transition-colors whitespace-nowrap ${
                         bzPolarity === option
@@ -452,7 +453,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
               <p className="text-xs font-semibold text-[#080F1D]">
                 Combinational Sensor Inputs (matching <code className="font-cd-mono">space_weather_alert_fsm.v</code>)
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Combinational sensor inputs">
                 {([
                   { key: 'rGe1', label: 'R1+ Flare (r_ge_1)' },
                   { key: 'sGe1', label: 'S1+ Proton (s_ge_1)' },
@@ -465,6 +466,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                     <button
                       key={item.key}
                       type="button"
+                      aria-pressed={active}
                       onClick={() =>
                         setGateInputs((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
                       }
@@ -557,11 +559,17 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                 </h3>
                 <span className="font-cd-mono text-[11px] text-[#1E40AF]">Our explanation</span>
               </div>
-              <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#E2E8F0]/70">
+              <div
+                className="flex items-center gap-1 p-1 rounded-[9px] bg-[#E2E8F0]/70"
+                role="tablist"
+                aria-label="Filter glossary by difficulty level"
+              >
                 {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
+                    role="tab"
+                    aria-selected={glossaryLevel === lvl}
                     onClick={() => {
                       setGlossaryLevel(lvl);
                       setHighlightedTerm(null);

@@ -562,9 +562,15 @@ export default function App() {
                 <span className="font-cd-mono text-[11px] text-[#929CAB]">
                   SUN–EARTH VISUALIZER
                 </span>
-                <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]">
+                <div
+                  role="tablist"
+                  aria-label="Hero solar visualizer view"
+                  className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]"
+                >
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={heroView === 'explorer'}
                     onClick={() => setHeroView('explorer')}
                     className={`px-3 py-1 text-xs font-medium rounded-[6px] transition-colors ${
                       heroView === 'explorer' ? 'bg-[#101827] text-[#C8A96B]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -574,6 +580,8 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={heroView === 'schematic'}
                     onClick={() => setHeroView('schematic')}
                     className={`px-3 py-1 text-xs font-medium rounded-[6px] transition-colors ${
                       heroView === 'schematic' ? 'bg-[#101827] text-[#C8A96B]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -609,7 +617,11 @@ export default function App() {
 
           {/* Workspace Control, Polling & Freshness Bar */}
           <div className="mt-10 pt-6 border-t border-[#252F3D] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="font-cd-mono text-xs text-[#929CAB] flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <div
+              role="status"
+              aria-live="polite"
+              className="font-cd-mono text-xs text-[#929CAB] flex flex-wrap items-center gap-x-2.5 gap-y-1"
+            >
               <span>
                 Overall Feed Status:{' '}
                 <strong className="text-[#C8A96B] font-medium uppercase">
@@ -661,9 +673,15 @@ export default function App() {
                 </select>
               </div>
 
-              <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]">
+              <div
+                role="tablist"
+                aria-label="Timestamp display timezone"
+                className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={!useLocalTime}
                   onClick={() => setUseLocalTime(false)}
                   className={`px-2.5 py-1 text-xs font-cd-mono rounded-[6px] transition-colors ${
                     !useLocalTime ? 'bg-[#101827] text-[#F4F3EF]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -673,6 +691,8 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={useLocalTime}
                   onClick={() => setUseLocalTime(true)}
                   className={`px-2.5 py-1 text-xs font-cd-mono rounded-[6px] transition-colors ${
                     useLocalTime ? 'bg-[#101827] text-[#F4F3EF]' : 'text-[#929CAB] hover:text-[#F4F3EF]'

@@ -64,6 +64,7 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'docs/reports/FINAL_CHANGELOG.md', category: 'Engineering Docs', description: 'Chronological release changelog' },
   { relPath: 'docs/reports/REMAINING_BLOCKERS.md', category: 'Engineering Docs', description: 'Environment-blocked verification scope and remediation steps' },
   { relPath: 'docs/reports/walkthrough.md', category: 'Engineering Docs', description: 'Security summary and end-to-end verification walkthrough' },
+  { relPath: 'ACCESSIBILITY_AUDIT.md', category: 'Engineering Docs', description: 'WCAG 2.2 AA & axe-core accessibility compliance audit report' },
 
   // Express / TypeScript Backend
   { relPath: 'server.ts', category: 'Backend (Node/TS)', description: 'Full-stack Express + Vite server entry point with REST APIs, headers, rate limits & shutdown' },
@@ -79,6 +80,8 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'server/modelRegistry.ts', category: 'Backend (Node/TS)', description: 'Verified open-weight model registry and host-memory recommender' },
   { relPath: 'server/packageBuilder.ts', category: 'Backend (Node/TS)', description: 'Reproducible ZIP archive & manifest builder' },
   { relPath: 'server/buildPackageCli.ts', category: 'Backend (Node/TS)', description: 'CLI build script pre-generating deliverable ZIP & manifest' },
+  { relPath: 'server/pitchDeckContent.ts', category: 'Backend (Node/TS)', description: 'Structured executive presentation script, Q&A playbook & scorecard content' },
+  { relPath: 'server/pitchDeckPdf.ts', category: 'Backend (Node/TS)', description: 'PIN-gated server-side PDFKit generator for the Cloud Dynasty pitch deck' },
 
   // Frontend React + TypeScript Source
   { relPath: 'src/main.tsx', category: 'Frontend (React/TS)', description: 'React 19 client mount entry point' },
@@ -127,6 +130,10 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'tests/modelRegistry.test.ts', category: 'Tests', description: 'Open-weight model registry and hardware recommendation tests' },
   { relPath: 'tests/noaaSchemaContract.test.ts', category: 'Tests', description: 'Real NOAA 2026 JSON schema and sentinel contract tests' },
   { relPath: 'tests/browserAccessibility.test.ts', category: 'Tests', description: 'JSDOM UI flow & axe-core accessibility compliance tests' },
+  { relPath: 'tests/accessibilityAudit.test.ts', category: 'Tests', description: 'Static WCAG 2.2 landmark, focus-visible, contrast & safe-rendering tests' },
+  { relPath: 'tests/apiKeysSecurity.test.ts', category: 'Tests', description: 'API key secret isolation, error redaction & Upstash limiter tests' },
+  { relPath: 'tests/securityHardening.test.ts', category: 'Tests', description: 'HTTP security header, query bounds & input validation integration tests' },
+  { relPath: 'tests/pitchDeckPdf.test.ts', category: 'Tests', description: 'PIN verification, server-side PDF output & frontend isolation tests' },
 ];
 
 function readWorkspaceSourceFiles(): PackageFileEntry[] {

@@ -37,16 +37,26 @@ This document summarizes the security controls, runtime boundaries, and dependen
 ## 4. CORS & HTTP Security Headers (Helmet + CSP)
 
 - **CORS (`server.ts`):** In production, cross-origin requests require an explicit `ALLOWED_ORIGINS` allowlist; disallowed `OPTIONS` preflights return `403` and disallowed `Origin` headers receive no `Access-Control-Allow-Origin` header.
-- **Helmet & Content Security Policy:** Configured via `helmet` with:
+- **Helmet, Permissions-Policy & Content Security Policy:** Configured via `helmet` with:
   - `Content-Security-Policy`: `default-src 'self'`; `script-src 'self'` in production (`'self' 'unsafe-inline'` in Vite dev); `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`; `font-src 'self' https://fonts.gstatic.com data:`; `img-src 'self' data: blob:`; `connect-src 'self'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`.
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=(self)` restricting unused browser hardware sensors while keeping optional local-sky geolocation first-party only.
   - `X-Content-Type-Options: nosniff`
   - `Referrer-Policy: strict-origin-when-cross-origin`
   - `X-Powered-By` disabled.
   - `X-Frame-Options` omitted (`frameguard: false`) so embedded observatory iframe previews render properly.
+- **Bounded Query & PIN Controls:** `GET /api/history?limit=` enforces strict integer bounds `[1, 200]` (`400 Bad Request` otherwise); `GET /api/models` validates allowed task enums and positive finite `memoryGb`; `POST /api/pitch-deck/pdf` uses constant-time SHA-256 PIN verification (`crypto.timingSafeEqual`), rate limiting (`15 req / 60s`), and `Cache-Control: no-store`.
 
 ---
 
-## 5. Dependency Audit Results
+## 5. Key Rotation & Incident Response Policy
+
+- **Rotation Cadence:** Rotate `GEMINI_SECRET_KEY`, `GEMINI_API_KEY`, `NASA_API_KEY`, optional OpenAI-compatible keys (`GROQ_API_KEY`, `CEREBRAS_API_KEY`, `OPENROUTER_API_KEY`, `GITHUB_MODELS_TOKEN`, `OPENAI_API_KEY`), `UPSTASH_REDIS_REST_TOKEN`, and `PITCH_DECK_PIN` every **90 days** via Google Cloud Secret Manager / deployment Secrets UI (or immediately if suspected exposed).
+- **Zero-Downtime Rollover:** Provision a new key version in Secret Manager / hosting settings, verify `/api/health` and `/api/explain` after rollout, then revoke the superseded credential.
+- **Automated Leak Prevention:** `tests/apiKeysSecurity.test.ts` and `tests/pitchDeckPdf.test.ts` scan `src/` on every CI run to guarantee zero private credentials or PIN literals enter client bundles.
+
+---
+
+## 6. Dependency Audit Results
 
 - **Command executed (2026-12-09):** `npm i --package-lock-only --legacy-peer-deps --ignore-scripts --no-fund && npm audit --omit=dev` (and full `npm audit --json`).
 - **Production dependencies (`--omit=dev`):** **0 vulnerabilities** (`info: 0, low: 0, moderate: 0, high: 0, critical: 0`).
