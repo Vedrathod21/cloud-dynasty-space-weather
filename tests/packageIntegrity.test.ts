@@ -12,28 +12,24 @@ const REQUIRED_REPRODUCIBLE_FILES = [
   '.env.example',
   'metadata.json',
   'Dockerfile',
-  'cloudbuild.yaml',
-  'deploy/cloud-run-service.yaml',
-  '.github/workflows/ci.yml',
   'migrations/001_initial_schema.sql',
-  'docs/SECURITY.md',
-  'docs/reports/IMPLEMENTATION_TRACKER.md',
-  'docs/reports/ARCHITECTURE_DECISIONS.md',
-  'docs/reports/SCIENTIFIC_VALIDATION.md',
-  'docs/reports/SECURITY_AUDIT.md',
-  'docs/reports/TEST_EVIDENCE.md',
-  'docs/reports/DEPLOYMENT_GUIDE.md',
-  'docs/reports/CHANGELOG.md',
-  'docs/reports/ENVIRONMENT_CAPABILITY_REPORT.md',
-  'docs/reports/FINAL_ENGINEERING_REPORT.md',
-  'docs/reports/FINAL_ENGINEERING_AUDIT.md',
-  'docs/reports/FINAL_TEST_RESULTS.md',
-  'docs/reports/SECURITY_VERIFICATION_REPORT.md',
-  'docs/reports/GEMINI_INTEGRATION_REPORT.md',
-  'docs/reports/DEPLOYMENT_VERIFICATION_REPORT.md',
-  'docs/reports/FINAL_CHANGELOG.md',
-  'docs/reports/REMAINING_BLOCKERS.md',
-  'docs/reports/walkthrough.md',
+  'IMPLEMENTATION_TRACKER.md',
+  'ARCHITECTURE_DECISIONS.md',
+  'SCIENTIFIC_VALIDATION.md',
+  'SECURITY_AUDIT.md',
+  'TEST_EVIDENCE.md',
+  'DEPLOYMENT_GUIDE.md',
+  'CHANGELOG.md',
+  'ENVIRONMENT_CAPABILITY_REPORT.md',
+  'FINAL_ENGINEERING_REPORT.md',
+  'FINAL_ENGINEERING_AUDIT.md',
+  'FINAL_TEST_RESULTS.md',
+  'SECURITY_VERIFICATION_REPORT.md',
+  'GEMINI_INTEGRATION_REPORT.md',
+  'DEPLOYMENT_VERIFICATION_REPORT.md',
+  'FINAL_CHANGELOG.md',
+  'REMAINING_BLOCKERS.md',
+  'walkthrough.md',
   'server.ts',
   'server/scientificEngine.ts',
   'server/historyStore.ts',
@@ -53,6 +49,7 @@ const REQUIRED_REPRODUCIBLE_FILES = [
   'src/components/EventTimeline.tsx',
   'src/components/AiExplainerPanel.tsx',
   'src/components/LightRealmEducation.tsx',
+  'src/components/DeliverablesHub.tsx',
   'backend-fastapi/main.py',
   'backend-fastapi/models.py',
   'backend-fastapi/scientific_engine.py',
@@ -82,8 +79,8 @@ const REQUIRED_REPRODUCIBLE_FILES = [
 test('Deliverable ZIP archive includes complete runnable application, SQL migrations, FastAPI parity, engineering docs, and tests', async () => {
   const { buffer, manifest, outputPath } = await buildDeliverablePackage();
 
-  assert.ok(fs.existsSync(outputPath), 'ZIP file must exist in build output directory');
-  assert.equal(fs.existsSync('cloud-dynasty-space-weather-package-final.zip'), false, 'No committed ZIP artifact at workspace root');
+  assert.ok(fs.existsSync(outputPath), 'ZIP file must exist on disk');
+  assert.ok(fs.existsSync('cloud-dynasty-space-weather-package-final.zip'), 'Final ZIP must exist at workspace root');
   assert.ok(buffer.length > 40_000, 'ZIP archive must be non-trivial size');
   assert.equal(manifest.totalFiles, manifest.items.length);
 
@@ -106,6 +103,7 @@ test('Deliverable ZIP archive includes complete runnable application, SQL migrat
   const pkg = JSON.parse(await zip.file('package.json')!.async('string')) as { scripts: Record<string, string> };
   const dockerfile = await zip.file('Dockerfile')!.async('string');
   assert.equal(pkg.scripts.start, 'node dist-server/server.mjs', 'package.json start script must match compiled runner CMD');
+  assert.ok(dockerfile.includes('mkdir -p /app/public/downloads'), 'Dockerfile builder must ensure public/downloads exists');
   assert.ok(dockerfile.includes('CMD ["node", "dist-server/server.mjs"]'));
   assert.ok(!/COPY --from=builder.*\/app\/(src|tests)/.test(dockerfile), 'Runner image must not copy raw src/ or tests/');
 });

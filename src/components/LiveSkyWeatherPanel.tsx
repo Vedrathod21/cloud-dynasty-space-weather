@@ -228,9 +228,9 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
             max={90}
             value={latInput}
             onChange={(e) => setLatInput(e.target.value)}
-            className="w-24 px-2.5 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] focus:border-[#C8A96B]"
+            className="w-24 px-2.5 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] focus:outline-none focus:border-[#C8A96B]"
           />
-          <label htmlFor="sky-lon" className="font-cd-mono text-[11px] text-[#A3ADBB]">
+          <label htmlFor="sky-lon" className="font-cd-mono text-[11px] text-[#929CAB]">
             Lon
           </label>
           <input
@@ -241,7 +241,7 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
             max={180}
             value={lonInput}
             onChange={(e) => setLonInput(e.target.value)}
-            className="w-24 px-2.5 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] focus:border-[#C8A96B]"
+            className="w-24 px-2.5 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] focus:outline-none focus:border-[#C8A96B]"
           />
           <button
             type="submit"
@@ -280,11 +280,9 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
           {/* Active Station Banner + Overall Heuristic Verdict */}
           <div className={`rounded-[12px] border ${verdict?.border ?? 'border-[#252F3D]'} bg-[#030509] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4`}>
             <div>
-              <div className="flex flex-wrap items-center gap-2 font-cd-mono text-[11px]">
-                <span className="text-[#A3ADBB]">OBSERVING STATION · {activeLabel.toUpperCase()}</span>
-                <span aria-hidden="true" className="text-[#A3ADBB]">·</span>
-                <span className="text-[#C8A96B]">Our explanation</span>
-              </div>
+              <p className="font-cd-mono text-[11px] text-[#929CAB]">
+                OBSERVING STATION · {activeLabel.toUpperCase()}
+              </p>
               <div className="flex flex-wrap items-baseline gap-3 mt-1">
                 <p className={`text-lg font-semibold ${verdict?.text ?? 'text-[#F4F3EF]'}`}>
                   Overall Viewing Window: <span className="uppercase">{data.overall}</span>
@@ -313,18 +311,16 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Temperature & WMO Summary */}
             <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#A3ADBB]">
+              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#929CAB]">
                 <span className="inline-flex items-center gap-1.5">
                   <Thermometer className="w-3.5 h-3.5 text-[#C8A96B]" /> SURFACE WEATHER
                 </span>
-                <span className="text-[#86EFAC]">
-                  {weather?.temperatureC !== null && weather?.temperatureC !== undefined ? 'Observed' : 'Observed · Unavailable'}
-                </span>
+                <span>{weather?.temperatureC !== null && weather?.temperatureC !== undefined ? 'OBSERVED' : 'UNAVAILABLE'}</span>
               </div>
               <p className="font-cd-mono text-2xl font-semibold text-[#F4F3EF] mt-2">
                 {weather?.temperatureC !== null && weather?.temperatureC !== undefined ? `${weather.temperatureC} °C` : 'Unavailable'}
               </p>
-              <p className="text-xs text-[#A3ADBB] mt-2">
+              <p className="text-xs text-[#929CAB] mt-2">
                 {weather?.weatherSummary ?? 'Unavailable'} ·{' '}
                 {weather?.isDay === true ? 'Daylight' : weather?.isDay === false ? 'Nighttime' : 'Solar phase unknown'}
               </p>
@@ -332,36 +328,32 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
 
             {/* Cloud Cover & Sky Assessment */}
             <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#A3ADBB]">
+              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#929CAB]">
                 <span className="inline-flex items-center gap-1.5">
                   <Cloud className="w-3.5 h-3.5 text-[#38BDF8]" /> CLOUD COVER
                 </span>
-                <span className="text-[#86EFAC]">
-                  {data.cloudCoverPct !== null ? 'Observed' : 'Observed · Unavailable'}
-                </span>
+                <span>{data.cloudCoverPct !== null ? 'OBSERVED' : 'UNAVAILABLE'}</span>
               </div>
               <p className="font-cd-mono text-2xl font-semibold text-[#F4F3EF] mt-2">
                 {data.cloudCoverPct !== null ? `${data.cloudCoverPct}%` : 'Unavailable'}
               </p>
-              <p className="text-xs text-[#A3ADBB] mt-2 capitalize">
+              <p className="text-xs text-[#929CAB] mt-2 capitalize">
                 Sky condition: <strong className="text-[#D9E0E8] font-medium">{data.skyAssessment.replace('-', ' ')}</strong>
               </p>
             </div>
 
             {/* Wind & Humidity */}
             <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#A3ADBB]">
+              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#929CAB]">
                 <span className="inline-flex items-center gap-1.5">
                   <Wind className="w-3.5 h-3.5 text-[#34D399]" /> WIND &amp; HUMIDITY
                 </span>
-                <span className="text-[#86EFAC]">
-                  {weather?.windSpeedKmh !== null && weather?.windSpeedKmh !== undefined ? 'Observed' : 'Observed · Unavailable'}
-                </span>
+                <span>{weather?.windSpeedKmh !== null && weather?.windSpeedKmh !== undefined ? 'OBSERVED' : 'UNAVAILABLE'}</span>
               </div>
               <p className="font-cd-mono text-2xl font-semibold text-[#F4F3EF] mt-2">
                 {weather?.windSpeedKmh !== null && weather?.windSpeedKmh !== undefined ? `${weather.windSpeedKmh} km/h` : 'Unavailable'}
               </p>
-              <p className="text-xs text-[#A3ADBB] mt-2 inline-flex items-center gap-1.5">
+              <p className="text-xs text-[#929CAB] mt-2 inline-flex items-center gap-1.5">
                 <Droplets className="w-3.5 h-3.5 text-[#AAB7C8]" />
                 Relative humidity:{' '}
                 <strong className="text-[#D9E0E8] font-medium">
@@ -372,19 +364,19 @@ export const LiveSkyWeatherPanel: React.FC<LiveSkyWeatherPanelProps> = ({
 
             {/* Geomagnetic Latitude vs Oval Boundary */}
             <div className="rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#A3ADBB]">
+              <div className="flex items-center justify-between font-cd-mono text-[11px] text-[#929CAB]">
                 <span className="inline-flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-[#A78BFA]" /> AURORAL OVAL
                 </span>
-                <span className="text-[#C8A96B]">Our explanation</span>
+                <span>HEURISTIC</span>
               </div>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="font-cd-mono text-2xl font-semibold text-[#C8A96B]">Kp {data.kp}</span>
-                <span className="font-cd-mono text-xs text-[#A3ADBB]">
+                <span className="font-cd-mono text-xs text-[#929CAB]">
                   · {data.geomagneticLatitude}° mag
                 </span>
               </div>
-              <p className="text-xs text-[#A3ADBB] mt-2">
+              <p className="text-xs text-[#929CAB] mt-2">
                 Est. oval edge ~{data.boundaryGeomagLat}° ({data.geomagneticVisibility})
               </p>
             </div>

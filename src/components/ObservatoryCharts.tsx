@@ -189,26 +189,23 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
         <div className="lg:col-span-7 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div>
-              <div className="flex items-center gap-2.5">
-                <h3 className="text-base font-semibold text-[#F4F3EF]">L1 Solar Wind Speed &amp; IMF Bz</h3>
-                <span className="font-cd-mono text-[11px] text-[#86EFAC]">Observed</span>
-              </div>
-              <p className="text-xs text-[#A3ADBB] mt-0.5">
+              <h3 className="text-base font-semibold text-[#F4F3EF]">L1 Solar Wind Speed &amp; IMF Bz</h3>
+              <p className="text-xs text-[#929CAB] mt-0.5">
                 Solid gold: Bulk speed (km/s) · Dashed platinum: North–south Bz (nT)
               </p>
             </div>
             {activeWind ? (
               <div className="font-cd-mono text-xs text-[#D9E0E8] text-right">
                 <span>{formatShortTime(activeWind.sample.timestampUtc, useLocalTime)}</span>
-                <span className="mx-2 text-[#A3ADBB]">·</span>
+                <span className="mx-2 text-[#929CAB]">·</span>
                 <span className="text-[#C8A96B]">{activeWind.sample.speedKms} km/s</span>
-                <span className="mx-2 text-[#A3ADBB]">·</span>
+                <span className="mx-2 text-[#929CAB]">·</span>
                 <span>Bz {activeWind.sample.bzNt > 0 ? `+${activeWind.sample.bzNt}` : activeWind.sample.bzNt} nT</span>
-                <span className="mx-2 text-[#A3ADBB]">·</span>
+                <span className="mx-2 text-[#929CAB]">·</span>
                 <span>{activeWind.sample.provenance}</span>
               </div>
             ) : (
-              <span className="font-cd-mono text-xs text-rose-300">Observed · Unavailable</span>
+              <span className="font-cd-mono text-xs text-rose-300">UNAVAILABLE</span>
             )}
           </div>
 
@@ -221,7 +218,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
               <svg
                 viewBox={`0 0 ${windGeometry.width} ${windGeometry.height}`}
                 className="w-full h-auto cursor-crosshair select-none touch-none"
-                role="group"
+                role="img"
                 aria-label="Solar wind speed and IMF Bz time series chart"
                 onPointerDown={(e) => {
                   const idx = findNearestPointIdx(
@@ -338,20 +335,10 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                       width="28"
                       height={windGeometry.plotH}
                       fill="transparent"
-                      role="button"
                       tabIndex={0}
                       aria-label={`Solar wind ${pt.sample.speedKms} km/s, Bz ${pt.sample.bzNt} nT at ${formatShortTime(pt.sample.timestampUtc, useLocalTime)}`}
                       onFocus={() => setHoveredWindIdx(idx)}
                       onClick={() => setHoveredWindIdx(idx)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowRight') {
-                          e.preventDefault();
-                          setHoveredWindIdx((idx + 1) % windGeometry.points.length);
-                        } else if (e.key === 'ArrowLeft') {
-                          e.preventDefault();
-                          setHoveredWindIdx((idx - 1 + windGeometry.points.length) % windGeometry.points.length);
-                        }
-                      }}
                     />
                   </g>
                 ))}
@@ -361,7 +348,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                     <text
                       x={windGeometry.padL}
                       y={windGeometry.height - 8}
-                      fill="#A3ADBB"
+                      fill="#929CAB"
                       fontSize="10"
                       fontFamily="IBM Plex Mono, monospace"
                     >
@@ -371,7 +358,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                       x={windGeometry.width - windGeometry.padR}
                       y={windGeometry.height - 8}
                       textAnchor="end"
-                      fill="#A3ADBB"
+                      fill="#929CAB"
                       fontSize="10"
                       fontFamily="IBM Plex Mono, monospace"
                     >
@@ -383,34 +370,6 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                   </>
                 )}
               </svg>
-              <details className="mt-3 text-xs text-[#A3ADBB]">
-                <summary className="cursor-pointer font-cd-mono text-[11px] text-[#C8A96B] hover:underline">
-                  View L1 solar wind text data table ({windGeometry.points.length} samples)
-                </summary>
-                <div className="mt-2 max-h-44 overflow-y-auto border border-[#252F3D] rounded-[8px]">
-                  <table className="w-full text-left border-collapse font-cd-mono text-[11px]">
-                    <caption className="sr-only">L1 Solar Wind Speed and IMF Bz samples</caption>
-                    <thead>
-                      <tr className="border-b border-[#252F3D] text-[#A3ADBB]">
-                        <th scope="col" className="py-1.5 px-3">Time</th>
-                        <th scope="col" className="py-1.5 px-3">Speed (km/s)</th>
-                        <th scope="col" className="py-1.5 px-3">Bz (nT)</th>
-                        <th scope="col" className="py-1.5 px-3">Density (p/cm³)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#252F3D]/70 text-[#D9E0E8]">
-                      {solarWindSeries.slice(-12).map((s, i) => (
-                        <tr key={s.timestampUtc + i}>
-                          <td className="py-1 px-3">{formatShortTime(s.timestampUtc, useLocalTime)}</td>
-                          <td className="py-1 px-3">{s.speedKms}</td>
-                          <td className="py-1 px-3">{s.bzNt}</td>
-                          <td className="py-1 px-3">{s.densityCm3}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
             </div>
           )}
         </div>
@@ -420,20 +379,17 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
           <div>
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <div className="flex items-center gap-2.5">
-                  <h3 className="text-base font-semibold text-[#F4F3EF]">Planetary Kp Index</h3>
-                  <span className="font-cd-mono text-[11px] text-[#86EFAC]">Observed</span>
-                </div>
-                <p className="text-xs text-[#A3ADBB] mt-0.5">Kp ≥ 5 marks NOAA G1 geomagnetic storm threshold</p>
+                <h3 className="text-base font-semibold text-[#F4F3EF]">Planetary Kp Index</h3>
+                <p className="text-xs text-[#929CAB] mt-0.5">Kp ≥ 5 marks NOAA G1 geomagnetic storm threshold</p>
               </div>
               {activeKp ? (
                 <div className="font-cd-mono text-xs text-right">
                   <span className="text-[#F4F3EF]">Kp {activeKp.kpValue.toFixed(2)}</span>
-                  <span className="mx-1.5 text-[#A3ADBB]">·</span>
+                  <span className="mx-1.5 text-[#929CAB]">·</span>
                   <span className="text-[#AAB7C8]">{activeKp.gScale}</span>
                 </div>
               ) : (
-                <span className="font-cd-mono text-xs text-rose-300">Observed · Unavailable</span>
+                <span className="font-cd-mono text-xs text-rose-300">UNAVAILABLE</span>
               )}
             </div>
 
@@ -471,16 +427,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                         onFocus={() => setHoveredKpIdx(idx)}
                         onClick={() => setHoveredKpIdx(idx)}
                         onMouseLeave={() => setHoveredKpIdx(null)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'ArrowRight') {
-                            e.preventDefault();
-                            setHoveredKpIdx((idx + 1) % kpSeries.length);
-                          } else if (e.key === 'ArrowLeft') {
-                            e.preventDefault();
-                            setHoveredKpIdx((idx - 1 + kpSeries.length) % kpSeries.length);
-                          }
-                        }}
-                        className="flex-1 h-full flex items-end group"
+                        className="flex-1 h-full flex items-end group focus:outline-none"
                         aria-label={`Kp ${kp.kpValue} at ${formatShortTime(kp.timestampUtc, useLocalTime)}`}
                       >
                         <div
@@ -493,7 +440,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                     );
                   })}
                 </div>
-                <div className="flex justify-between font-cd-mono text-[10px] text-[#A3ADBB] mt-2">
+                <div className="flex justify-between font-cd-mono text-[10px] text-[#929CAB] mt-2">
                   <span>{kpSeries[0] ? formatShortTime(kpSeries[0].timestampUtc, useLocalTime) : '—'}</span>
                   <span>3-Hour Magnetometer Intervals</span>
                   <span>
@@ -502,32 +449,6 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                       : '—'}
                   </span>
                 </div>
-                <details className="mt-3 text-xs text-[#A3ADBB]">
-                  <summary className="cursor-pointer font-cd-mono text-[11px] text-[#C8A96B] hover:underline">
-                    View observed Kp intervals ({kpSeries.length} bins)
-                  </summary>
-                  <div className="mt-2 max-h-40 overflow-y-auto border border-[#252F3D] rounded-[8px]">
-                    <table className="w-full text-left border-collapse font-cd-mono text-[11px]">
-                      <caption className="sr-only">Observed 3-hour Planetary Kp index intervals</caption>
-                      <thead>
-                        <tr className="border-b border-[#252F3D] text-[#A3ADBB]">
-                          <th scope="col" className="py-1.5 px-3">Time</th>
-                          <th scope="col" className="py-1.5 px-3">Kp</th>
-                          <th scope="col" className="py-1.5 px-3">Scale</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#252F3D]/70 text-[#D9E0E8]">
-                        {kpSeries.slice(-10).map((k, i) => (
-                          <tr key={k.timestampUtc + i}>
-                            <td className="py-1 px-3">{formatShortTime(k.timestampUtc, useLocalTime)}</td>
-                            <td className="py-1 px-3">{k.kpValue.toFixed(2)}</td>
-                            <td className="py-1 px-3">{k.gScale}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
               </>
             )}
           </div>
@@ -563,24 +484,21 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
         <div className="lg:col-span-8 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-3">
             <div>
-              <div className="flex items-center gap-2.5">
-                <h3 className="text-base font-semibold text-[#F4F3EF]">GOES Primary X-Ray Flux (0.1–0.8 nm)</h3>
-                <span className="font-cd-mono text-[11px] text-[#86EFAC]">Observed</span>
-              </div>
-              <p className="text-xs text-[#A3ADBB] mt-0.5">
+              <h3 className="text-base font-semibold text-[#F4F3EF]">GOES Primary X-Ray Flux (0.1–0.8 nm)</h3>
+              <p className="text-xs text-[#929CAB] mt-0.5">
                 Logarithmic solar X-ray irradiance (W/m²) · M1 (10⁻⁵) marks R1 Radio Blackout threshold
               </p>
             </div>
             {activeXray ? (
               <div className="font-cd-mono text-xs text-[#D9E0E8]">
                 <span className="text-[#C8A96B]">{activeXray.sample.flareClass}</span>
-                <span className="mx-2 text-[#A3ADBB]">·</span>
+                <span className="mx-2 text-[#929CAB]">·</span>
                 <span>{activeXray.sample.fluxWm2.toExponential(2)} W/m²</span>
-                <span className="mx-2 text-[#A3ADBB]">·</span>
+                <span className="mx-2 text-[#929CAB]">·</span>
                 <span>{formatShortTime(activeXray.sample.timestampUtc, useLocalTime)}</span>
               </div>
             ) : (
-              <span className="font-cd-mono text-xs text-rose-300">Observed · Unavailable</span>
+              <span className="font-cd-mono text-xs text-rose-300">UNAVAILABLE</span>
             )}
           </div>
 
@@ -593,7 +511,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
               <svg
                 viewBox={`0 0 ${xrayGeometry.width} ${xrayGeometry.height}`}
                 className="w-full h-auto cursor-crosshair select-none touch-none"
-                role="group"
+                role="img"
                 aria-label="GOES primary X-ray flux logarithmic chart"
                 onPointerDown={(e) => {
                   const idx = findNearestPointIdx(
@@ -661,50 +579,14 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                       width="24"
                       height={xrayGeometry.plotH}
                       fill="transparent"
-                      role="button"
                       tabIndex={0}
                       aria-label={`GOES X-ray ${pt.sample.flareClass} (${pt.sample.fluxWm2.toExponential(2)} W/m²) at ${formatShortTime(pt.sample.timestampUtc, useLocalTime)}`}
                       onFocus={() => setHoveredXrayIdx(idx)}
                       onClick={() => setHoveredXrayIdx(idx)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowRight') {
-                          e.preventDefault();
-                          setHoveredXrayIdx((idx + 1) % xrayGeometry.points.length);
-                        } else if (e.key === 'ArrowLeft') {
-                          e.preventDefault();
-                          setHoveredXrayIdx((idx - 1 + xrayGeometry.points.length) % xrayGeometry.points.length);
-                        }
-                      }}
                     />
                   </g>
                 ))}
               </svg>
-              <details className="mt-3 text-xs text-[#A3ADBB]">
-                <summary className="cursor-pointer font-cd-mono text-[11px] text-[#C8A96B] hover:underline">
-                  View GOES X-ray readings ({xrayGeometry.points.length} samples)
-                </summary>
-                <div className="mt-2 max-h-40 overflow-y-auto border border-[#252F3D] rounded-[8px]">
-                  <table className="w-full text-left border-collapse font-cd-mono text-[11px]">
-                    <caption className="sr-only">GOES Primary X-Ray Flux readings</caption>
-                    <thead>
-                      <tr className="border-b border-[#252F3D] text-[#A3ADBB]">
-                        <th scope="col" className="py-1.5 px-3">Time</th>
-                        <th scope="col" className="py-1.5 px-3">Class</th>
-                        <th scope="col" className="py-1.5 px-3">Flux (W/m²)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#252F3D]/70 text-[#D9E0E8]">
-                      {goesXraySeries.slice(-10).map((x, i) => (
-                        <tr key={x.timestampUtc + i}>
-                          <td className="py-1 px-3">{formatShortTime(x.timestampUtc, useLocalTime)}</td>
-                          <td className="py-1 px-3">{x.flareClass}</td>
-                          <td className="py-1 px-3">{x.fluxWm2.toExponential(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
             </div>
           )}
         </div>
@@ -712,10 +594,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
         {/* GOES Energetic Proton Card */}
         <div className="lg:col-span-4 rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#A3ADBB]">
-              <span>GOES ENERGETIC PROTONS (≥10 MeV)</span>
-              <span className="text-[#86EFAC]">{latestProton ? 'Observed' : 'Observed · Unavailable'}</span>
-            </div>
+            <p className="font-cd-mono text-xs text-[#929CAB]">GOES ENERGETIC PROTONS (≥10 MeV)</p>
             <p className="font-cd-mono text-3xl font-semibold text-[#F4F3EF] mt-3">
               {latestProton ? `${latestProton.fluxPfu.toFixed(3)} pfu` : 'Unavailable'}
             </p>
@@ -725,7 +604,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                 : 'Provenance: UNAVAILABLE'}
             </p>
           </div>
-          <div className="pt-4 mt-4 border-t border-[#252F3D] space-y-1.5 text-xs text-[#A3ADBB]">
+          <div className="pt-4 mt-4 border-t border-[#252F3D] space-y-1.5 text-xs text-[#929CAB]">
             <p>Threshold: ≥10 pfu initiates NOAA S1 (Minor) Solar Radiation Storm.</p>
             <p className="font-cd-mono text-[11px]">
               {latestProton
@@ -742,25 +621,25 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-semibold text-[#F4F3EF]">NOAA 3-Day Kp Forecast</h3>
-                  <span className="font-cd-mono text-[11px] text-[#38BDF8]">Official forecast</span>
+                  <span className="font-cd-mono text-[11px] text-[#38BDF8]">FORECAST</span>
                 </div>
-                <p className="text-xs text-[#A3ADBB] mt-0.5">
+                <p className="text-xs text-[#929CAB] mt-0.5">
                   Official SWPC 3-hour predicted geomagnetic outlook (kept separate from observed indices)
                 </p>
               </div>
               {activeForecastKp ? (
                 <div className="font-cd-mono text-xs text-right">
                   <span className="text-[#38BDF8]">Kp {activeForecastKp.kpValue.toFixed(2)}</span>
-                  <span className="mx-1.5 text-[#A3ADBB]">·</span>
+                  <span className="mx-1.5 text-[#929CAB]">·</span>
                   <span className="text-[#AAB7C8]">{activeForecastKp.gScale}</span>
                 </div>
               ) : (
-                <span className="font-cd-mono text-xs text-[#A3ADBB]">Official forecast · Unavailable</span>
+                <span className="font-cd-mono text-xs text-[#929CAB]">UNAVAILABLE</span>
               )}
             </div>
 
             {kpForecastSeries.length === 0 ? (
-              <div className="h-36 flex items-center justify-center border border-dashed border-[#252F3D] rounded-[10px] text-xs text-[#A3ADBB]">
+              <div className="h-36 flex items-center justify-center border border-dashed border-[#252F3D] rounded-[10px] text-xs text-[#929CAB]">
                 Official 3-day NOAA Kp forecast is temporarily unavailable.
               </div>
             ) : (
@@ -790,16 +669,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                         onFocus={() => setHoveredForecastIdx(idx)}
                         onClick={() => setHoveredForecastIdx(idx)}
                         onMouseLeave={() => setHoveredForecastIdx(null)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'ArrowRight') {
-                            e.preventDefault();
-                            setHoveredForecastIdx((idx + 1) % kpForecastSeries.length);
-                          } else if (e.key === 'ArrowLeft') {
-                            e.preventDefault();
-                            setHoveredForecastIdx((idx - 1 + kpForecastSeries.length) % kpForecastSeries.length);
-                          }
-                        }}
-                        className="flex-1 h-full flex items-end group"
+                        className="flex-1 h-full flex items-end group focus:outline-none"
                         aria-label={`Forecast Kp ${kp.kpValue} for ${formatShortTime(kp.timestampUtc, useLocalTime)}`}
                       >
                         <div
@@ -812,7 +682,7 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                     );
                   })}
                 </div>
-                <div className="flex justify-between font-cd-mono text-[10px] text-[#A3ADBB] mt-2">
+                <div className="flex justify-between font-cd-mono text-[10px] text-[#929CAB] mt-2">
                   <span>{formatShortTime(kpForecastSeries[0].timestampUtc, useLocalTime)}</span>
                   <span>
                     {activeForecastKp
@@ -821,32 +691,6 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
                   </span>
                   <span>{formatShortTime(kpForecastSeries[kpForecastSeries.length - 1].timestampUtc, useLocalTime)}</span>
                 </div>
-                <details className="mt-3 text-xs text-[#A3ADBB]">
-                  <summary className="cursor-pointer font-cd-mono text-[11px] text-[#38BDF8] hover:underline">
-                    View official 3-day Kp forecast table ({kpForecastSeries.length} windows)
-                  </summary>
-                  <div className="mt-2 max-h-40 overflow-y-auto border border-[#252F3D] rounded-[8px]">
-                    <table className="w-full text-left border-collapse font-cd-mono text-[11px]">
-                      <caption className="sr-only">NOAA SWPC 3-day Kp forecast intervals</caption>
-                      <thead>
-                        <tr className="border-b border-[#252F3D] text-[#A3ADBB]">
-                          <th scope="col" className="py-1.5 px-3">Window UTC</th>
-                          <th scope="col" className="py-1.5 px-3">Forecast Kp</th>
-                          <th scope="col" className="py-1.5 px-3">Scale</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#252F3D]/70 text-[#D9E0E8]">
-                        {kpForecastSeries.slice(0, 12).map((k, i) => (
-                          <tr key={k.timestampUtc + i}>
-                            <td className="py-1 px-3">{k.timestampUtc.slice(5, 16).replace('T', ' ')}</td>
-                            <td className="py-1 px-3">{k.kpValue.toFixed(2)}</td>
-                            <td className="py-1 px-3">{k.gScale}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
               </>
             )}
           </div>
@@ -858,11 +702,11 @@ export const ObservatoryCharts: React.FC<ObservatoryChartsProps> = ({
             <div className="flex items-center justify-between gap-4 mb-4">
               <div>
                 <h3 className="text-base font-semibold text-[#F4F3EF]">Event &amp; Severity Comparison</h3>
-                <p className="text-xs text-[#A3ADBB] mt-0.5">
+                <p className="text-xs text-[#929CAB] mt-0.5">
                   Comparing observed solar flare classes and Kp intervals across the retrieved window
                 </p>
               </div>
-              <span className="font-cd-mono text-[11px] text-[#86EFAC]">Observed</span>
+              <span className="font-cd-mono text-[11px] text-[#C8A96B]">{analytics.provenance}</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">

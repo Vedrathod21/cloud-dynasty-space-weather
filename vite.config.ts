@@ -29,19 +29,6 @@ export default defineConfig(() => {
         },
       },
     ],
-    build: {
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [
-              { name: 'vendor-react', test: /node_modules\/(react|react-dom|scheduler)\// },
-              { name: 'vendor-motion', test: /node_modules\/(motion|framer-motion)\// },
-              { name: 'vendor-icons', test: /node_modules\/lucide-react\// },
-            ],
-          },
-        },
-      },
-    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

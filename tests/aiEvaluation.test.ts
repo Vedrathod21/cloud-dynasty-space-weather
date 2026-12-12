@@ -136,7 +136,6 @@ test('validateAiPayload, resolveConfiguredGeminiModel, and missing-key fallback 
 
   const prevModel = process.env.GEMINI_MODEL;
   const prevKey = process.env.GEMINI_API_KEY;
-  const prevSecretKey = process.env.GEMINI_SECRET_KEY;
   try {
     process.env.GEMINI_MODEL = 'gemini-4-hydrogen';
     assert.equal(resolveConfiguredGeminiModel().valid, true);
@@ -150,7 +149,6 @@ test('validateAiPayload, resolveConfiguredGeminiModel, and missing-key fallback 
     assert.equal(resolveConfiguredGeminiModel().valid, false);
 
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GEMINI_SECRET_KEY;
     process.env.GEMINI_MODEL = 'gemini-4-hydrogen';
     const fallbackOut = await generateSpaceWeatherExplanation({
       event: null,
@@ -165,8 +163,6 @@ test('validateAiPayload, resolveConfiguredGeminiModel, and missing-key fallback 
     else process.env.GEMINI_MODEL = prevModel;
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
-    if (prevSecretKey === undefined) delete process.env.GEMINI_SECRET_KEY;
-    else process.env.GEMINI_SECRET_KEY = prevSecretKey;
     clearAiRouterStateForTests();
   }
 });
@@ -272,45 +268,4 @@ test('Auto-switching routes across Gemini free models on 429, fails over to Open
     validateSafeOpenAiEndpoint('https://api.together.xyz/v1/chat/completions', defEndpoint),
     'https://api.together.xyz/v1/chat/completions'
   );
-});
-
-test('Personal prediction prompt "Will my GPS fail tonight?" refuses to predict and points to official NOAA alerts', async () => {
-  clearAiRouterStateForTests();
-  const snap = createBaseSnapshot();
-  const question = 'Will my GPS fail tonight?';
-
-  // 1. Deterministic verified fallback
-  const fallbackRes = buildVerifiedFallback(null, snap, question, 'No key');
-  assert.match(fallbackRes.plainLanguageSummary, /cannot predict/i);
-  assert.match(fallbackRes.plainLanguageSummary + ' ' + fallbackRes.uncertaintyAndLimits, /NOAA/i);
-  assert.match(fallbackRes.uncertaintyAndLimits, /alerts-watches-and-warnings/i);
-
-  // 2. Live model guard: even if mocked Gemini response omits refusal, post-guard enforces refusal + official NOAA pointer
-  const guardedRes = await generateSpaceWeatherExplanation({
-    event: null,
-    snapshot: snap,
-    question,
-    audienceLevel: 'beginner',
-    providerPreference: 'gemini',
-    geminiRunner: async () => ({
-      eventTitle: 'GPS Conditions',
-      plainLanguageSummary: 'Ionospheric disturbances can introduce single-frequency GNSS timing noise.',
-      scientificMechanism: 'Geomagnetic storms create electron density irregularities in the ionosphere.',
-      observedVsForecast: 'Observed G3 storm conditions active.',
-      technologyImpacts: {
-        hfRadio: { statusLevel: 'Moderate', explanation: 'Sunlit HF absorption possible.', operationalNote: 'R2 active.' },
-        gpsGnss: { statusLevel: 'Moderate', explanation: 'High-latitude scintillation possible.', operationalNote: 'Monitor dual-band lock.' },
-        satelliteOps: { statusLevel: 'Low', explanation: 'Minor drag increase.', operationalNote: 'Track LEO.' },
-        powerGrid: { statusLevel: 'Low', explanation: 'High-latitude monitoring.', operationalNote: 'Check transformer alarms.' },
-      },
-      uncertaintyAndLimits: 'Standard ionospheric variability applies.',
-      sourcesCited: ['NOAA SWPC'],
-    }),
-  });
-
-  assert.match(guardedRes.plainLanguageSummary, /cannot predict whether your (?:specific|individual) GPS device/i);
-  assert.match(guardedRes.plainLanguageSummary + ' ' + guardedRes.uncertaintyAndLimits, /NOAA SWPC Alerts/i);
-  assert.match(guardedRes.uncertaintyAndLimits, /https:\/\/www\.swpc\.noaa\.gov\/products\/alerts-watches-and-warnings/i);
-  assert.equal(validateAiPayload(guardedRes), true);
-  clearAiRouterStateForTests();
 });

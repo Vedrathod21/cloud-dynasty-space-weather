@@ -315,7 +315,7 @@ async def generate_explanation(
     errors: List[str] = []
 
     # 1. Free-tier Gemini auto-switching cascade
-    api_key = (os.getenv("GEMINI_SECRET_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     allow_gemini = provider_preference in ("auto", "gemini")
     has_gemini_key = bool(api_key and not api_key.startswith("MY_"))
 
@@ -384,7 +384,7 @@ async def generate_explanation(
                     continue
                 switch_trace.append(f"{target_key} -> transient error (switched model)")
     elif allow_gemini and not has_gemini_key and not gemini_runner:
-        switch_trace.append("gemini -> skipped (GEMINI_SECRET_KEY unset)")
+        switch_trace.append("gemini -> skipped (GEMINI_API_KEY unset)")
 
     # 2. Global OpenAI-compatible free-tier providers cascade
     allow_openai = provider_preference in ("auto", "openai-free")

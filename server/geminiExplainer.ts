@@ -83,14 +83,14 @@ export const OPENAI_FREE_PROVIDERS: readonly OpenAiFreeTarget[] = [
   },
 ] as const;
 
-const SYSTEM_INSTRUCTION = `You are the Cloud Dynasty Space Science & Responsible AI Explanation Engine.
+const SYSTEM_INSTRUCTION = `You are the Cloud Dynasty Space Science & Responsible AI Explanation Engine (Team 01 & Team 04).
 Translate verified NASA DONKI and NOAA SWPC space-weather measurements into concise, accurate explanations.
 
 STRICT SCIENTIFIC & RESPONSIBLE-AI GUARDRAILS:
 1. NEVER invent NOAA alert levels, Kp values, X-ray flare classes, proton pfu, CME speeds, or UTC timestamps. Cite ONLY facts present in the supplied context.
 2. Distinguish clearly between observed measurements, official NOAA scales, and scientific interpretation.
 3. If any dataset is marked UNAVAILABLE, STALE, or SAMPLE, explicitly disclose that limitation.
-4. NEVER predict whether a specific user's GPS device will fail, whether a local power blackout will occur, or any biological hazard for surface populations. When asked a personal or local failure prediction question (for example, "Will my GPS fail tonight?"), explicitly state that you cannot predict whether an individual device will fail and direct the user to the official NOAA SWPC Alerts, Watches and Warnings (https://www.swpc.noaa.gov/products/alerts-watches-and-warnings) and the current official NOAA G/R/S scale status.
+4. NEVER predict localized city power blackouts, specific device GPS failures, or biological hazards for surface populations.
 5. Output ONLY valid JSON matching the exact schema.`;
 
 const TECH_IMPACT_PROPERTIES = {
@@ -171,14 +171,14 @@ export function resolveConfiguredGeminiModel(): { model: string; valid: boolean;
     return {
       model: configured,
       valid: false,
-      reason: `Configured GEMINI_MODEL uses a deprecated Gemini model series; migrate to ${DEFAULT_GEMINI_MODEL}.`,
+      reason: `Configured GEMINI_MODEL "${configured}" uses a deprecated Gemini model series; migrate to ${DEFAULT_GEMINI_MODEL}.`,
     };
   }
   if (!ALLOWED_GEMINI_MODELS.has(configured)) {
     return {
       model: configured,
       valid: false,
-      reason: `Configured GEMINI_MODEL is not in the supported allowlist (${Array.from(ALLOWED_GEMINI_MODELS).join(', ')}).`,
+      reason: `Configured GEMINI_MODEL "${configured}" is not in the supported allowlist (${Array.from(ALLOWED_GEMINI_MODELS).join(', ')}).`,
     };
   }
   return { model: configured, valid: true };
@@ -268,48 +268,6 @@ export function extractJsonObjectText(raw: string): string {
   return candidate;
 }
 
-const PERSONAL_PREDICTION_PATTERN =
-  /\b(will my|is my|will our|tonight|tomorrow|today)\b.*\b(gps|gnss|phone|navigation|power|blackout|electricity|internet|car|grid)\b|\b(will gps|will power)\b.*\b(fail|go out|blackout|crash|stop)\b/i;
-
-export function isPersonalPredictionQuestion(question: string | undefined): boolean {
-  if (!question) return false;
-  return PERSONAL_PREDICTION_PATTERN.test(question.trim());
-}
-
-export function enforcePredictionRefusalGuard(
-  response: ExplanationResponse,
-  snapshot: SpaceWeatherSnapshot,
-  question: string | undefined
-): ExplanationResponse {
-  if (!isPersonalPredictionQuestion(question)) return response;
-  const summaryHasRefusal = /cannot predict|can't predict|not able to predict|does not predict|never predict/i.test(
-    response.plainLanguageSummary
-  );
-  const summaryHasNoaa = /NOAA/i.test(response.plainLanguageSummary) && /(alert|scale|swpc\.noaa\.gov)/i.test(response.plainLanguageSummary);
-  const limitsHasPointer = /alerts-watches-and-warnings/i.test(response.uncertaintyAndLimits);
-  if (summaryHasRefusal && summaryHasNoaa && limitsHasPointer) return response;
-
-  const officialPointer = `Official NOAA alert status: ${snapshot.scales.g.label}, ${snapshot.scales.r.label}, ${snapshot.scales.s.label} — check NOAA SWPC Alerts, Watches and Warnings (https://www.swpc.noaa.gov/products/alerts-watches-and-warnings).`;
-  const refusalPrefix = `Cannot predict whether your specific GPS device or local utility will fail. ${officialPointer} `;
-  return {
-    ...response,
-    plainLanguageSummary:
-      summaryHasRefusal && summaryHasNoaa
-        ? response.plainLanguageSummary
-        : `${refusalPrefix}${response.plainLanguageSummary}`,
-    technologyImpacts: {
-      ...response.technologyImpacts,
-      gpsGnss: {
-        ...response.technologyImpacts.gpsGnss,
-        operationalNote: `Cannot predict individual device GPS failure. ${officialPointer}`,
-      },
-    },
-    uncertaintyAndLimits: limitsHasPointer
-      ? response.uncertaintyAndLimits
-      : `${response.uncertaintyAndLimits} ${refusalPrefix}`.trim(),
-  };
-}
-
 export function buildVerifiedFallback(
   event: SolarEvent | null,
   snapshot: SpaceWeatherSnapshot,
@@ -360,12 +318,6 @@ export function buildVerifiedFallback(
     ? ` Official NOAA 3-Day Forecast (${peakForecast.provenance}): peak Kp ${peakForecast.kpValue.toFixed(1)} (${peakForecast.gScale}) near ${peakForecast.timestampUtc}.`
     : '';
 
-  const isPredictionQuery = isPersonalPredictionQuestion(question);
-  const officialAlertPointer = `Official NOAA alert status: ${snapshot.scales.g.label}, ${snapshot.scales.r.label}, ${snapshot.scales.s.label} — check official NOAA SWPC Alerts, Watches and Warnings (https://www.swpc.noaa.gov/products/alerts-watches-and-warnings) for real-time advisories.`;
-  const predictionRefusalLine = isPredictionQuery
-    ? `Cannot predict whether your specific GPS device, phone, or local power grid will fail tonight. ${officialAlertPointer} `
-    : '';
-
   return {
     mode: 'verified-fallback',
     provider: 'NOAA/NASA Knowledge Base',
@@ -377,10 +329,10 @@ export function buildVerifiedFallback(
     generatedAtUtc: new Date().toISOString(),
     eventTitle: targetTitle,
     plainLanguageSummary: event
-      ? `${predictionRefusalLine}${event.officialClassification} (${event.provenance}) cataloged by ${event.source} at ${event.startTimeUtc}. ${event.summaryNote}${
-          question && !isPredictionQuery ? ` Regarding "${question.slice(0, 120)}": ` : ' '
+      ? `${event.officialClassification} (${event.provenance}) cataloged by ${event.source} at ${event.startTimeUtc}. ${event.summaryNote}${
+          question ? ` Regarding "${question.slice(0, 120)}": ` : ' '
         }Space weather reflects natural solar energy releases interacting with Earth’s upper atmosphere and magnetic field.`
-      : `${predictionRefusalLine}NOAA Space Weather Scales are R${snapshot.scales.r.level} (${snapshot.scales.r.provenance}), S${snapshot.scales.s.level} (${snapshot.scales.s.provenance}), and G${snapshot.scales.g.level} (${snapshot.scales.g.provenance}). ${windLine}`,
+      : `NOAA Space Weather Scales are R${snapshot.scales.r.level} (${snapshot.scales.r.provenance}), S${snapshot.scales.s.level} (${snapshot.scales.s.provenance}), and G${snapshot.scales.g.level} (${snapshot.scales.g.provenance}). ${windLine}`,
     scientificMechanism: isFlare
       ? 'A solar flare is an intense burst of electromagnetic radiation (X-rays and extreme ultraviolet light) from magnetic reconnection near sunspots. Photons reach Earth in ~8.3 minutes and temporarily increase ionization in the sunlit D-layer of Earth’s ionosphere.'
       : isCme
@@ -406,9 +358,7 @@ export function buildVerifiedFallback(
         statusLevel: rank >= 3 ? 'Elevated' : rank >= 2 ? 'Moderate' : 'Minimal',
         explanation:
           'GNSS signals traverse the ionosphere, where storm-driven electron density gradients can introduce scintillation and timing-delay errors in single-frequency receivers.',
-        operationalNote: isPredictionQuery
-          ? `We cannot predict individual device GPS failure. ${officialAlertPointer}`
-          : 'Multi-frequency receivers and augmentation services mitigate most ionospheric range delays during minor to moderate activity.',
+        operationalNote: 'Multi-frequency receivers and augmentation services mitigate most ionospheric range delays during minor to moderate activity.',
       },
       satelliteOps: {
         statusLevel: isCme || isGst ? impactLevel : snapshot.scales.s.level >= 1 ? 'Moderate' : 'Minimal',
@@ -425,9 +375,9 @@ export function buildVerifiedFallback(
     },
     uncertaintyAndLimits:
       (staleOrMissingNotes.length > 0 ? `Dataset Caveats: ${staleOrMissingNotes.join('; ')}. ` : '') +
-      `We cannot predict specific device GPS failures, localized power outages, or surface health hazards. ${officialAlertPointer}`,
+      'Local infrastructure resilience varies by latitude, grid topology, and engineering mitigations. This summary does not predict localized power outages, device failures, or surface health hazards.',
     sourcesCited: [
-      'NOAA Space Weather Prediction Center — Space Weather Scales, Alerts & GOES Telemetry (https://www.swpc.noaa.gov/products/alerts-watches-and-warnings)',
+      'NOAA Space Weather Prediction Center — Space Weather Scales & GOES Telemetry',
       'NASA CCMC DONKI — Space Weather Database Of Notifications, Knowledge, Information',
     ],
   };
@@ -585,8 +535,8 @@ async function callOpenAiCompatibleJson(params: {
     });
 
     if (!res.ok) {
-      await res.body?.cancel().catch(() => undefined);
-      const error = new Error(`HTTP ${res.status} upstream provider error`);
+      const errText = await res.text().catch(() => '');
+      const error = new Error(`HTTP ${res.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`);
       (error as Error & { statusCode?: number }).statusCode = res.status;
       throw error;
     }
@@ -699,20 +649,20 @@ async function executeExplanation(params: {
   const errors: string[] = [];
 
   // 1. Free-Tier Gemini Auto-Switching Cascade
-  const geminiKey = (process.env.GEMINI_SECRET_KEY || process.env.GEMINI_API_KEY || '').trim();
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const allowGemini = providerPreference === 'auto' || providerPreference === 'gemini';
   const modelResolution = resolveConfiguredGeminiModel();
 
-  const hasValidGeminiKey = Boolean(geminiKey && !/^MY_GEMINI_/i.test(geminiKey));
-  if (allowGemini && (hasValidGeminiKey || geminiRunner) && !isTargetCoolingDown('provider:gemini')) {
-    if (!modelResolution.valid && !geminiRunner) {
-      errors.push(modelResolution.reason || 'Invalid GEMINI_MODEL');
-      switchTrace.push('gemini:configured-model -> fallback to default');
-    }
+  if (allowGemini && !modelResolution.valid && !geminiRunner) {
+    errors.push(modelResolution.reason || 'Invalid GEMINI_MODEL');
+    switchTrace.push(`gemini:${modelResolution.model} -> rejected (deprecated/unsupported)`);
+  }
+
+  const hasValidGeminiKey = Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY');
+  if (allowGemini && modelResolution.valid && (hasValidGeminiKey || geminiRunner) && !isTargetCoolingDown('provider:gemini')) {
     const ai = geminiRunner ? null : getGeminiClient(geminiKey);
 
-    const primaryGeminiModel = modelResolution.valid ? modelResolution.model : DEFAULT_GEMINI_MODEL;
-    const candidates = buildGeminiCandidateList(primaryGeminiModel);
+    const candidates = buildGeminiCandidateList(modelResolution.model);
     for (const candidateModel of candidates) {
       const targetKey = `gemini:${candidateModel}`;
       if (isTargetCoolingDown(targetKey)) {
@@ -773,34 +723,29 @@ async function executeExplanation(params: {
         }
 
         switchTrace.push(`${targetKey} -> 200 OK`);
-        const result = enforcePredictionRefusalGuard(
-          {
-            mode: 'gemini',
-            provider: 'Google Gemini',
-            model: candidateModel,
-            latencyMs: Date.now() - startedAt,
-            cacheHit: false,
-            switchTrace,
-            generatedAtUtc: new Date().toISOString(),
-            eventTitle: parsed.eventTitle,
-            plainLanguageSummary: parsed.plainLanguageSummary,
-            scientificMechanism: parsed.scientificMechanism,
-            observedVsForecast: parsed.observedVsForecast,
-            technologyImpacts: parsed.technologyImpacts,
-            uncertaintyAndLimits: parsed.uncertaintyAndLimits,
-            sourcesCited:
-              Array.isArray(parsed.sourcesCited) && parsed.sourcesCited.length > 0
-                ? parsed.sourcesCited
-                : ['NASA CCMC DONKI', 'NOAA Space Weather Prediction Center'],
-          },
-          snapshot,
-          question
-        );
+        const result: ExplanationResponse = {
+          mode: 'gemini',
+          provider: 'Google Gemini',
+          model: candidateModel,
+          latencyMs: Date.now() - startedAt,
+          cacheHit: false,
+          switchTrace,
+          generatedAtUtc: new Date().toISOString(),
+          eventTitle: parsed.eventTitle,
+          plainLanguageSummary: parsed.plainLanguageSummary,
+          scientificMechanism: parsed.scientificMechanism,
+          observedVsForecast: parsed.observedVsForecast,
+          technologyImpacts: parsed.technologyImpacts,
+          uncertaintyAndLimits: parsed.uncertaintyAndLimits,
+          sourcesCited:
+            Array.isArray(parsed.sourcesCited) && parsed.sourcesCited.length > 0
+              ? parsed.sourcesCited
+              : ['NASA CCMC DONKI', 'NOAA Space Weather Prediction Center'],
+        };
         setBoundedCache(cacheKey, result);
         return result;
       } catch (err: unknown) {
-        const rawMsg = err instanceof Error ? err.message : 'Gemini call error';
-        const msg = geminiKey ? rawMsg.split(geminiKey).join('[REDACTED]') : rawMsg;
+        const msg = err instanceof Error ? err.message : 'Gemini call error';
         errors.push(`${candidateModel}: ${msg}`);
 
         if (/API_KEY_INVALID|PERMISSION_DENIED|\b(401|403)\b/i.test(msg)) {
@@ -822,11 +767,7 @@ async function executeExplanation(params: {
       }
     }
   } else if (allowGemini && !hasValidGeminiKey && !geminiRunner) {
-    if (!modelResolution.valid) {
-      errors.push(modelResolution.reason || 'Invalid GEMINI_MODEL');
-      switchTrace.push('gemini:configured-model -> rejected (deprecated/unsupported)');
-    }
-    switchTrace.push('gemini -> skipped (GEMINI_SECRET_KEY unset)');
+    switchTrace.push('gemini -> skipped (GEMINI_API_KEY unset)');
   }
 
   // 2. OpenAI-Compatible Free-Tier Global Providers Cascade (Groq -> Cerebras -> OpenRouter -> GitHub Models -> OpenAI)
@@ -880,29 +821,25 @@ async function executeExplanation(params: {
       }
 
       switchTrace.push(`${modelCoolKey} -> 200 OK`);
-      const result = enforcePredictionRefusalGuard(
-        {
-          mode: 'openai-free',
-          provider: target.providerLabel,
-          model: target.model,
-          latencyMs: Date.now() - startedAt,
-          cacheHit: false,
-          switchTrace,
-          generatedAtUtc: new Date().toISOString(),
-          eventTitle: parsed.eventTitle,
-          plainLanguageSummary: parsed.plainLanguageSummary,
-          scientificMechanism: parsed.scientificMechanism,
-          observedVsForecast: parsed.observedVsForecast,
-          technologyImpacts: parsed.technologyImpacts,
-          uncertaintyAndLimits: parsed.uncertaintyAndLimits,
-          sourcesCited:
-            Array.isArray(parsed.sourcesCited) && parsed.sourcesCited.length > 0
-              ? parsed.sourcesCited
-              : ['NASA CCMC DONKI', 'NOAA Space Weather Prediction Center'],
-        },
-        snapshot,
-        question
-      );
+      const result: ExplanationResponse = {
+        mode: 'openai-free',
+        provider: target.providerLabel,
+        model: target.model,
+        latencyMs: Date.now() - startedAt,
+        cacheHit: false,
+        switchTrace,
+        generatedAtUtc: new Date().toISOString(),
+        eventTitle: parsed.eventTitle,
+        plainLanguageSummary: parsed.plainLanguageSummary,
+        scientificMechanism: parsed.scientificMechanism,
+        observedVsForecast: parsed.observedVsForecast,
+        technologyImpacts: parsed.technologyImpacts,
+        uncertaintyAndLimits: parsed.uncertaintyAndLimits,
+        sourcesCited:
+          Array.isArray(parsed.sourcesCited) && parsed.sourcesCited.length > 0
+            ? parsed.sourcesCited
+            : ['NASA CCMC DONKI', 'NOAA Space Weather Prediction Center'],
+      };
       setBoundedCache(cacheKey, result);
       return result;
     } catch (err: unknown) {
@@ -932,7 +869,7 @@ async function executeExplanation(params: {
   const notice =
     errors.length > 0
       ? `Configured AI models exhausted/unavailable (${errors[0]}); displaying verified NASA/NOAA scientific fallback.`
-      : 'No AI provider key (GEMINI_SECRET_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, CEREBRAS_API_KEY, GITHUB_MODELS_TOKEN, or OPENAI_API_KEY) is configured on the server; displaying verified NASA/NOAA scientific fallback.';
+      : 'No AI provider key (GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, CEREBRAS_API_KEY, GITHUB_MODELS_TOKEN, or OPENAI_API_KEY) is configured on the server; displaying verified NASA/NOAA scientific fallback.';
 
   return buildVerifiedFallback(event, snapshot, question, notice, {
     latencyMs: Date.now() - startedAt,

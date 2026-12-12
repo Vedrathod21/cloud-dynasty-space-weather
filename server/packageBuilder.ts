@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import JSZip from 'jszip';
 import {
@@ -39,32 +38,27 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'vercel.json', category: 'DevOps & CI/CD', description: 'Vercel multi-service deployment and routing configuration' },
   { relPath: 'vercel-server.ts', category: 'Backend (Node/TS)', description: 'Vercel Express service entrypoint' },
   { relPath: 'Dockerfile', category: 'DevOps & CI/CD', description: 'Production multi-stage container build running compiled dist-server/server.mjs' },
-  { relPath: 'cloudbuild.yaml', category: 'DevOps & CI/CD', description: 'Google Cloud Build & Cloud Run deployment pipeline' },
-  { relPath: 'deploy/cloud-run-service.yaml', category: 'DevOps & CI/CD', description: 'Declarative Cloud Run service manifest with health probes & Secret Manager' },
-  { relPath: '.github/workflows/ci.yml', category: 'DevOps & CI/CD', description: 'GitHub Actions CI workflow (lint, test coverage, production build)' },
   { relPath: 'migrations/001_initial_schema.sql', category: 'Database & Persistence', description: 'SQLite schema migration for historical telemetry, events & ingestion audit logs' },
   { relPath: 'data/api-library-2026-12-08.json', category: 'Database & Persistence', description: 'Curated external API library catalog used by /api/api-catalog' },
 
-  // Engineering Governance, Security & Evidence Docs
-  { relPath: 'docs/SECURITY.md', category: 'Engineering Docs', description: 'Security controls: API-key storage, validation, rate limiting, CORS, CSP & npm audit' },
-  { relPath: 'docs/reports/IMPLEMENTATION_TRACKER.md', category: 'Engineering Docs', description: 'Persistent multi-phase implementation & verification tracker' },
-  { relPath: 'docs/reports/ARCHITECTURE_DECISIONS.md', category: 'Engineering Docs', description: 'Architecture Decision Records (ADRs) covering dual runtime, SQLite, containers & provenance' },
-  { relPath: 'docs/reports/SCIENTIFIC_VALIDATION.md', category: 'Engineering Docs', description: 'Verified NOAA SWPC & NASA DONKI mathematical thresholds and rolling Kp methodology' },
-  { relPath: 'docs/reports/SECURITY_AUDIT.md', category: 'Engineering Docs', description: 'Secret isolation, header hardening, rate limits, path confinement & SQL controls' },
-  { relPath: 'docs/reports/TEST_EVIDENCE.md', category: 'Engineering Docs', description: 'Evidence-based test execution log separating verified checks from blocked environment checks' },
-  { relPath: 'docs/reports/DEPLOYMENT_GUIDE.md', category: 'Engineering Docs', description: 'Local dev, compiled Node startup, Docker & FastAPI deployment instructions' },
-  { relPath: 'docs/reports/CHANGELOG.md', category: 'Engineering Docs', description: 'Release changelog across v2.0.0 upgrades' },
-  { relPath: 'docs/reports/ENVIRONMENT_CAPABILITY_REPORT.md', category: 'Engineering Docs', description: 'Verified sandbox/toolchain availability & workaround report' },
-  { relPath: 'docs/reports/FINAL_ENGINEERING_REPORT.md', category: 'Engineering Docs', description: 'Comprehensive engineering validation & release report' },
-  { relPath: 'docs/reports/FINAL_ENGINEERING_AUDIT.md', category: 'Engineering Docs', description: 'Workstream A-K final closure audit & defect resolution matrix' },
-  { relPath: 'docs/reports/FINAL_TEST_RESULTS.md', category: 'Engineering Docs', description: 'Reproduced automated test, lint, build & live runtime evidence log' },
-  { relPath: 'docs/reports/SECURITY_VERIFICATION_REPORT.md', category: 'Engineering Docs', description: 'Security controls verification, PoC trace & dependency audit report' },
-  { relPath: 'docs/reports/GEMINI_INTEGRATION_REPORT.md', category: 'Engineering Docs', description: 'Gemini SDK, grounding, schema & fallback verification report' },
-  { relPath: 'docs/reports/DEPLOYMENT_VERIFICATION_REPORT.md', category: 'Engineering Docs', description: 'Production Node bundle, SQLite persistence, Docker & CI/CD audit report' },
-  { relPath: 'docs/reports/FINAL_CHANGELOG.md', category: 'Engineering Docs', description: 'Chronological release changelog' },
-  { relPath: 'docs/reports/REMAINING_BLOCKERS.md', category: 'Engineering Docs', description: 'Environment-blocked verification scope and remediation steps' },
-  { relPath: 'docs/reports/walkthrough.md', category: 'Engineering Docs', description: 'Security summary and end-to-end verification walkthrough' },
-  { relPath: 'ACCESSIBILITY_AUDIT.md', category: 'Engineering Docs', description: 'WCAG 2.2 AA & axe-core accessibility compliance audit report' },
+  // Engineering Governance & Evidence Docs
+  { relPath: 'IMPLEMENTATION_TRACKER.md', category: 'Engineering Docs', description: 'Persistent multi-phase implementation & verification tracker' },
+  { relPath: 'ARCHITECTURE_DECISIONS.md', category: 'Engineering Docs', description: 'Architecture Decision Records (ADRs) covering dual runtime, SQLite, containers & provenance' },
+  { relPath: 'SCIENTIFIC_VALIDATION.md', category: 'Engineering Docs', description: 'Verified NOAA SWPC & NASA DONKI mathematical thresholds and rolling Kp methodology' },
+  { relPath: 'SECURITY_AUDIT.md', category: 'Engineering Docs', description: 'Secret isolation, header hardening, rate limits, path confinement & SQL controls' },
+  { relPath: 'TEST_EVIDENCE.md', category: 'Engineering Docs', description: 'Evidence-based test execution log separating verified checks from blocked environment checks' },
+  { relPath: 'DEPLOYMENT_GUIDE.md', category: 'Engineering Docs', description: 'Local dev, compiled Node startup, Docker & FastAPI deployment instructions' },
+  { relPath: 'CHANGELOG.md', category: 'Engineering Docs', description: 'Release changelog across v2.0.0 upgrades' },
+  { relPath: 'ENVIRONMENT_CAPABILITY_REPORT.md', category: 'Engineering Docs', description: 'Verified sandbox/toolchain availability & workaround report' },
+  { relPath: 'FINAL_ENGINEERING_REPORT.md', category: 'Engineering Docs', description: 'Comprehensive 12-team CTO audit, validation & release report' },
+  { relPath: 'FINAL_ENGINEERING_AUDIT.md', category: 'Engineering Docs', description: 'Workstream A-K final closure audit & defect resolution matrix' },
+  { relPath: 'FINAL_TEST_RESULTS.md', category: 'Engineering Docs', description: 'Reproduced automated test, lint, build & live runtime evidence log' },
+  { relPath: 'SECURITY_VERIFICATION_REPORT.md', category: 'Engineering Docs', description: 'Security controls verification, PoC trace & dependency audit report' },
+  { relPath: 'GEMINI_INTEGRATION_REPORT.md', category: 'Engineering Docs', description: 'Gemini 4 Hydrogen SDK, grounding, schema & fallback verification report' },
+  { relPath: 'DEPLOYMENT_VERIFICATION_REPORT.md', category: 'Engineering Docs', description: 'Production Node bundle, SQLite persistence, Docker & CI/CD audit report' },
+  { relPath: 'FINAL_CHANGELOG.md', category: 'Engineering Docs', description: 'Chronological release changelog through v2.0.1 final closure' },
+  { relPath: 'REMAINING_BLOCKERS.md', category: 'Engineering Docs', description: 'Environment-blocked verification scope and remediation steps' },
+  { relPath: 'walkthrough.md', category: 'Engineering Docs', description: 'Security summary and end-to-end verification walkthrough' },
 
   // Express / TypeScript Backend
   { relPath: 'server.ts', category: 'Backend (Node/TS)', description: 'Full-stack Express + Vite server entry point with REST APIs, headers, rate limits & shutdown' },
@@ -72,29 +66,28 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'server/historyStore.ts', category: 'Backend (Node/TS)', description: 'Node 22 built-in SQLite WAL historical store with provenance enforcement & retention pruning' },
   { relPath: 'server/spaceWeatherService.ts', category: 'Backend (Node/TS)', description: '6-feed NOAA SWPC/GOES & NASA DONKI ETL pipeline with retries & strict provenance' },
   { relPath: 'server/geminiExplainer.ts', category: 'Backend (Node/TS)', description: 'Multi-model Gemini + OpenAI-free router with cache, cooldowns & verified fallback' },
-  { relPath: 'server/logicDesignEngine.ts', category: 'Digital Logic & RTL', description: 'Formal Boolean alert gates, 5-state FSM & TMR majority voter engine' },
+  { relPath: 'server/logicDesignEngine.ts', category: 'Team 13 · Digital Logic & RTL', description: 'Formal Boolean alert gates, 5-state FSM & TMR majority voter engine' },
   { relPath: 'server/apiCatalog.ts', category: 'Backend (Node/TS)', description: 'External API library catalog classifier and relevance filter' },
   { relPath: 'server/auroraConditions.ts', category: 'Backend (Node/TS)', description: 'Kp auroral boundary heuristic and Open-Meteo cloud cover evaluator' },
   { relPath: 'server/catalogRoutes.ts', category: 'Backend (Node/TS)', description: 'Express route registration for models, catalog, aurora, and local LLM' },
   { relPath: 'server/localLlmClient.ts', category: 'Backend (Node/TS)', description: 'SSRF-guarded local OpenAI-compatible open-weight LLM client' },
   { relPath: 'server/modelRegistry.ts', category: 'Backend (Node/TS)', description: 'Verified open-weight model registry and host-memory recommender' },
   { relPath: 'server/packageBuilder.ts', category: 'Backend (Node/TS)', description: 'Reproducible ZIP archive & manifest builder' },
-  { relPath: 'server/buildPackageCli.ts', category: 'Backend (Node/TS)', description: 'CLI build script pre-generating deliverable ZIP & manifest' },
-  { relPath: 'server/pitchDeckContent.ts', category: 'Backend (Node/TS)', description: 'Structured executive presentation script, Q&A playbook & scorecard content' },
-  { relPath: 'server/pitchDeckPdf.ts', category: 'Backend (Node/TS)', description: 'PIN-gated server-side PDFKit generator for the Cloud Dynasty pitch deck' },
+  { relPath: 'server/buildPackageCli.ts', category: 'Backend (Node/TS)', description: 'CLI build script pre-generating deliverable ZIP & manifest for production containers' },
 
   // Frontend React + TypeScript Source
   { relPath: 'src/main.tsx', category: 'Frontend (React/TS)', description: 'React 19 client mount entry point' },
-  { relPath: 'src/App.tsx', category: 'Frontend (React/TS)', description: 'Main Cloud Dynasty Observatory SPA with epistemic card tagging & auto-refresh' },
-  { relPath: 'src/index.css', category: 'Frontend (React/TS)', description: 'Tailwind CSS v4 & Cloud Dynasty CSS tokens with WCAG focus rings' },
+  { relPath: 'src/App.tsx', category: 'Frontend (React/TS)', description: 'Main Cloud Dynasty Observatory SPA integrating all 7 pillars & auto-refresh controls' },
+  { relPath: 'src/index.css', category: 'Frontend (React/TS)', description: 'Tailwind CSS v4 & permanent Cloud Dynasty CSS tokens' },
   { relPath: 'src/types/spaceWeather.ts', category: 'Frontend (React/TS)', description: 'Shared TypeScript interfaces for provenance, GOES telemetry, dataset health & history' },
   { relPath: 'src/data/brandAssets.ts', category: 'Frontend (React/TS)', description: 'Vector SVG brand marks, schematics & token exports' },
-  { relPath: 'src/data/educationalContent.ts', category: 'Frontend (React/TS)', description: 'Glossary and classroom quiz educational content' },
+  { relPath: 'src/data/educationalContent.ts', category: 'Frontend (React/TS)', description: 'Team 01/11 glossary, classroom quiz & 12-team roster data' },
   { relPath: 'src/components/DatasetHealthPanel.tsx', category: 'Frontend (React/TS)', description: 'Per-dataset upstream health, freshness, units, provenance & SQLite archive table' },
   { relPath: 'src/components/ObservatoryCharts.tsx', category: 'Frontend (React/TS)', description: 'Interactive L1 solar wind, Kp index, GOES X-ray & GOES proton SVG visualizations' },
   { relPath: 'src/components/EventTimeline.tsx', category: 'Frontend (React/TS)', description: 'Filterable solar flare, CME, geomagnetic & NOAA bulletin timeline with provenance' },
   { relPath: 'src/components/AiExplainerPanel.tsx', category: 'Frontend (React/TS)', description: 'Responsible AI briefing & 4-domain technology impact matrix' },
   { relPath: 'src/components/LightRealmEducation.tsx', category: 'Frontend (React/TS)', description: 'Eternal Ivory contrast classroom simulator, glossary & quiz' },
+  { relPath: 'src/components/DeliverablesHub.tsx', category: 'Frontend (React/TS)', description: 'ZIP manifest inspector, 12-team directory & design showcase' },
   { relPath: 'src/components/AuroraParticleField.tsx', category: 'Frontend (React/TS)', description: 'Compositor-friendly aurora glow & animated solar particle backdrop' },
   { relPath: 'src/components/InteractiveSunEarthExplorer.tsx', category: 'Frontend (React/TS)', description: 'Interactive 5-node Sun-to-Earth propagation physics explorer' },
   { relPath: 'src/components/LiveSkyWeatherPanel.tsx', category: 'Frontend (React/TS)', description: 'Live Open-Meteo surface weather & NOAA Kp aurora visibility evaluator' },
@@ -107,20 +100,20 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'backend-fastapi/scientific_engine.py', category: 'Backend (FastAPI)', description: 'Python parity module for NOAA R/S/G classifiers & rolling 24h UTC Kp calculation' },
   { relPath: 'backend-fastapi/swpc_donki_client.py', category: 'Backend (FastAPI)', description: 'Async httpx 6-feed NOAA SWPC/GOES & NASA DONKI ETL client with retries & SAMPLE fallback' },
   { relPath: 'backend-fastapi/gemini_explainer.py', category: 'Backend (FastAPI)', description: 'Python google-genai & OpenAI-free multi-model router + verified fallback' },
-  { relPath: 'backend-fastapi/logic_design_engine.py', category: 'Digital Logic & RTL', description: 'Python FastAPI parity module for Boolean gates, FSM & TMR voter' },
+  { relPath: 'backend-fastapi/logic_design_engine.py', category: 'Team 13 · Digital Logic & RTL', description: 'Python FastAPI parity module for Boolean gates, FSM & TMR voter' },
   { relPath: 'backend-fastapi/requirements.txt', category: 'Backend (FastAPI)', description: 'FastAPI, httpx, Pydantic & pytest dependency manifest' },
   { relPath: 'backend-fastapi/test_api.py', category: 'Tests', description: 'Pytest suite for FastAPI health, GOES thresholds, rolling Kp & explain contracts' },
 
-  // Hardware RTL
-  { relPath: 'hardware/space_weather_alert_fsm.v', category: 'Digital Logic & RTL', description: 'Synthesizable Verilog-2001 RTL implementing Space Weather FSM & TMR Majority Voter' },
+  // Team 13 Hardware RTL
+  { relPath: 'hardware/space_weather_alert_fsm.v', category: 'Team 13 · Digital Logic & RTL', description: 'Synthesizable Verilog-2001 RTL implementing Space Weather FSM & TMR Majority Voter' },
 
   // Executable Automated Tests
   { relPath: 'tests/scientificEngine.test.ts', category: 'Tests', description: 'Unit tests for GOES X-ray/proton thresholds and rolling 24h UTC Kp window boundaries' },
   { relPath: 'tests/logicDesignEngine.test.ts', category: 'Tests', description: 'Exhaustive formal truth-table proof over all 32 combinational + 8 TMR vectors' },
   { relPath: 'tests/historyStore.test.ts', category: 'Tests', description: 'SQLite migration, deduplication, restart persistence, retention & SAMPLE-rejection tests' },
   { relPath: 'tests/ingestionResilience.test.ts', category: 'Tests', description: 'Upstream fault-injection tests (timeout, 429, 5xx, malformed JSON, stale & partial feeds)' },
-  { relPath: 'tests/aiEvaluation.test.ts', category: 'Tests', description: 'Responsible AI evaluation, GPS refusal guardrails & payload schema test suite' },
-  { relPath: 'tests/apiIntegration.test.ts', category: 'Tests', description: 'Real HTTP integration, CORS, proxy-aware rate-limit, CSP & compiled startup tests' },
+  { relPath: 'tests/aiEvaluation.test.ts', category: 'Tests', description: '13-scenario Responsible AI evaluation & payload schema test suite' },
+  { relPath: 'tests/apiIntegration.test.ts', category: 'Tests', description: 'Real HTTP integration, CORS, rate-limit & compiled production startup tests' },
   { relPath: 'tests/spaceWeather.test.ts', category: 'Tests', description: 'Automated Node/tsx tests for 6-feed ETL normalization & AI impact contract' },
   { relPath: 'tests/packageIntegrity.test.ts', category: 'Tests', description: 'Automated ZIP reproducibility & secret-hygiene verification test' },
   { relPath: 'tests/apiCatalog.test.ts', category: 'Tests', description: 'API catalog normalization and relevance classification tests' },
@@ -129,11 +122,6 @@ const SOURCE_FILES_ALLOWLIST: SourceAllowlistItem[] = [
   { relPath: 'tests/localLlmClient.test.ts', category: 'Tests', description: 'Local LLM SSRF, reasoning-tag stripping, and Kp grounding guard tests' },
   { relPath: 'tests/modelRegistry.test.ts', category: 'Tests', description: 'Open-weight model registry and hardware recommendation tests' },
   { relPath: 'tests/noaaSchemaContract.test.ts', category: 'Tests', description: 'Real NOAA 2026 JSON schema and sentinel contract tests' },
-  { relPath: 'tests/browserAccessibility.test.ts', category: 'Tests', description: 'JSDOM UI flow & axe-core accessibility compliance tests' },
-  { relPath: 'tests/accessibilityAudit.test.ts', category: 'Tests', description: 'Static WCAG 2.2 landmark, focus-visible, contrast & safe-rendering tests' },
-  { relPath: 'tests/apiKeysSecurity.test.ts', category: 'Tests', description: 'API key secret isolation, error redaction & Upstash limiter tests' },
-  { relPath: 'tests/securityHardening.test.ts', category: 'Tests', description: 'HTTP security header, query bounds & input validation integration tests' },
-  { relPath: 'tests/pitchDeckPdf.test.ts', category: 'Tests', description: 'PIN verification, server-side PDF output & frontend isolation tests' },
 ];
 
 function readWorkspaceSourceFiles(): PackageFileEntry[] {
@@ -561,12 +549,11 @@ export async function buildDeliverablePackage(): Promise<{
     compressionOptions: { level: 6 },
   });
 
-  const writePublic = process.env.WRITE_DOWNLOAD_ARTIFACTS === 'true';
-  const outputDir = writePublic
-    ? path.resolve(process.cwd(), 'public', 'downloads')
-    : path.join(os.tmpdir(), 'cloud-dynasty-downloads');
+  const outputDir = path.resolve(process.cwd(), 'public', 'downloads');
   const filename = 'cloud-dynasty-space-weather-package.zip';
   const outputPath = path.join(outputDir, filename);
+  const finalDownloadPath = path.join(outputDir, 'cloud-dynasty-space-weather-package-final.zip');
+  const rootFinalPath = path.resolve(process.cwd(), 'cloud-dynasty-space-weather-package-final.zip');
 
   const manifest: PackageManifest = {
     filename,
@@ -580,6 +567,8 @@ export async function buildDeliverablePackage(): Promise<{
   try {
     fs.mkdirSync(outputDir, { recursive: true });
     fs.writeFileSync(outputPath, buffer);
+    fs.writeFileSync(finalDownloadPath, buffer);
+    fs.writeFileSync(rootFinalPath, buffer);
     fs.writeFileSync(path.join(outputDir, 'package-manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;

@@ -175,55 +175,34 @@ export const InteractiveSunEarthExplorer: React.FC<InteractiveSunEarthExplorerPr
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#252F3D]">
           <div className="flex items-center gap-2 font-cd-mono text-xs text-[#C8A96B]">
             <Globe className="w-4 h-4" />
-            <h2 className="font-cd-mono text-xs text-[#C8A96B]">INTERACTIVE SUN–EARTH COUPLING CHAIN</h2>
+            <span>INTERACTIVE SUN–EARTH COUPLING CHAIN</span>
           </div>
-          <div className="flex items-center gap-3 font-cd-mono text-[11px]">
-            <span className="text-[#C8A96B]">Our explanation</span>
-            <span className="text-[#A3ADBB] capitalize">Depth: {audienceLevel}</span>
-          </div>
+          <span className="font-cd-mono text-[11px] text-[#929CAB] capitalize">
+            Depth: {audienceLevel}
+          </span>
         </div>
 
         {/* Interactive 5-Node Chain */}
-        <div
-          className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4"
-          role="tablist"
-          aria-label="Sun-Earth coupling stages"
-        >
-          {NODES.map((node, idx) => {
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4" role="tablist" aria-label="Sun-Earth coupling stages">
+          {NODES.map((node) => {
             const Icon = node.icon;
             const isActive = node.id === activeNode;
             return (
               <button
                 key={node.id}
-                id={`coupling-tab-${node.id}`}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                aria-controls={`coupling-panel-${node.id}`}
-                tabIndex={isActive ? 0 : -1}
                 onClick={() => setActiveNode(node.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight') {
-                    e.preventDefault();
-                    const next = NODES[(idx + 1) % NODES.length];
-                    setActiveNode(next.id);
-                    document.getElementById(`coupling-tab-${next.id}`)?.focus();
-                  } else if (e.key === 'ArrowLeft') {
-                    e.preventDefault();
-                    const prev = NODES[(idx - 1 + NODES.length) % NODES.length];
-                    setActiveNode(prev.id);
-                    document.getElementById(`coupling-tab-${prev.id}`)?.focus();
-                  }
-                }}
                 className={`text-left rounded-[10px] border p-3 transition-colors flex flex-col justify-between gap-2 ${
                   isActive
                     ? 'border-[#C8A96B] bg-[#101827] text-[#F4F3EF]'
-                    : 'border-[#252F3D] bg-[#030509] text-[#A3ADBB] hover:text-[#F4F3EF] hover:border-[#AAB7C8]/50'
+                    : 'border-[#252F3D] bg-[#030509] text-[#929CAB] hover:text-[#F4F3EF] hover:border-[#AAB7C8]/50'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <Icon className={`w-4 h-4 ${isActive ? 'text-[#C8A96B]' : 'text-[#AAB7C8]'}`} />
-                  <span className="font-cd-mono text-[10px] text-[#A3ADBB]">{node.step}</span>
+                  <span className="font-cd-mono text-[10px] text-[#929CAB]">{node.step}</span>
                 </div>
                 <span className="text-xs font-semibold leading-snug">{node.title}</span>
               </button>
@@ -232,22 +211,17 @@ export const InteractiveSunEarthExplorer: React.FC<InteractiveSunEarthExplorerPr
         </div>
 
         {/* Selected Node Details & Live Metric */}
-        <div
-          id={`coupling-panel-${current.id}`}
-          role="tabpanel"
-          aria-labelledby={`coupling-tab-${current.id}`}
-          className="mt-4 rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 space-y-3"
-        >
+        <div className="mt-4 rounded-[12px] border border-[#252F3D] bg-[#030509] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ActiveIcon className="w-4 h-4 text-[#C8A96B]" />
               <h3 className="text-sm font-semibold text-[#F4F3EF]">
                 {current.title}
               </h3>
-              <span className="font-cd-mono text-[11px] text-[#A3ADBB]">· {current.distanceLabel}</span>
+              <span className="font-cd-mono text-[11px] text-[#929CAB]">· {current.distanceLabel}</span>
             </div>
-            <span className="font-cd-mono text-[11px] text-[#86EFAC]">
-              {liveMetricBadge.provenance === 'UNAVAILABLE' ? 'Observed · Unavailable' : 'Observed'}
+            <span className="font-cd-mono text-[11px] text-[#C8A96B]">
+              {liveMetricBadge.provenance}
             </span>
           </div>
 

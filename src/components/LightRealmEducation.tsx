@@ -144,11 +144,9 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
         <div className="rounded-[14px] border border-[#CBD5E1] bg-white p-6 md:p-7 mb-10">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold">
+              <div className="flex items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold">
                 <GraduationCap className="w-4 h-4" />
                 <span>ADAPTIVE LEARNER TRACKER · LOCAL PROGRESS</span>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#1E40AF]">Our explanation</span>
               </div>
               <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">
                 Mastery: {correctCount} / {CLASSROOM_QUIZ.length} Concepts ({masteryPct}%)
@@ -169,11 +167,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                   setGlossaryLevel(adaptiveAdvice.recommendedGlossaryFilter);
                   setHighlightedTerm(adaptiveAdvice.nextTerm);
                   const el = document.getElementById('glossary-panel');
-                  const reduce =
-                    typeof window !== 'undefined' &&
-                    typeof window.matchMedia === 'function' &&
-                    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                  if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[9px] border border-[#315D91] bg-[#F0F5FA] text-[#080F1D] hover:bg-[#E2ECF7] transition-colors whitespace-nowrap"
               >
@@ -209,11 +203,9 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
         <div className="rounded-[14px] border border-[#CBD5E1] bg-white p-6 md:p-8 mb-12">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-[#E2E8F0]">
             <div>
-              <div className="flex flex-wrap items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold mb-1">
+              <div className="flex items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold mb-1">
                 <Sun className="w-4 h-4" />
                 <span>CLASSROOM INTERACTIVE · BALLISTIC TRANSIT MODEL</span>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#1E40AF]">Our explanation</span>
               </div>
               <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">
                 Explore How Solar Speed &amp; Magnetic Orientation Shape Arrival
@@ -241,7 +233,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                   onChange={(e) => setCmeSpeedKms(Number(e.target.value))}
                   className="w-full accent-[#315D91] cursor-pointer"
                 />
-                <div className="flex justify-between font-cd-mono text-[11px] text-[#475569] mt-1">
+                <div className="flex justify-between font-cd-mono text-[11px] text-[#64748B] mt-1">
                   <span>350 km/s (Slow)</span>
                   <span>1,000 km/s (Fast)</span>
                   <span>2,200 km/s (Extreme)</span>
@@ -250,12 +242,11 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
 
               <div>
                 <p className="text-sm font-medium text-[#080F1D] mb-2">Embedded Interplanetary Magnetic Field (Bz)</p>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Embedded interplanetary magnetic field orientation">
+                <div className="flex flex-wrap gap-2">
                   {(['Southward (-12 nT)', 'Neutral (0 nT)', 'Northward (+8 nT)'] as const).map((option) => (
                     <button
                       key={option}
                       type="button"
-                      aria-pressed={bzPolarity === option}
                       onClick={() => setBzPolarity(option)}
                       className={`px-3.5 py-2 text-xs font-medium rounded-[8px] border transition-colors whitespace-nowrap ${
                         bzPolarity === option
@@ -273,16 +264,16 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
             <div className="lg:col-span-6 rounded-[12px] bg-[#F8FAFC] border border-[#E2E8F0] p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="font-cd-mono text-[11px] text-[#475569]">FLARE PHOTON TRANSIT</p>
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">FLARE PHOTON TRANSIT</p>
                   <p className="font-cd-mono text-2xl font-semibold text-[#030509] mt-1">~8.3 min</p>
                 </div>
                 <div>
-                  <p className="font-cd-mono text-[11px] text-[#475569]">EST. BALLISTIC CME TRANSIT</p>
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">EST. BALLISTIC CME TRANSIT</p>
                   <p className="font-cd-mono text-2xl font-semibold text-[#315D91] mt-1">~{transitHours} hrs</p>
                 </div>
               </div>
               <div className="pt-3 border-t border-[#E2E8F0]">
-                <p className="font-cd-mono text-[11px] text-[#475569] mb-1">MAGNETOSPHERE COUPLING PRINCIPLE</p>
+                <p className="font-cd-mono text-[11px] text-[#64748B] mb-1">MAGNETOSPHERE COUPLING PRINCIPLE</p>
                 <p className="text-sm text-[#1E293B] leading-relaxed">{couplingNote}</p>
               </div>
             </div>
@@ -292,8 +283,8 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
           <div className="mt-8 pt-6 border-t border-[#E2E8F0]">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
               <div>
-                <p className="font-cd-mono text-[11px] text-[#1E40AF] font-semibold">
-                  OUR EXPLANATION · SIMULATED EDUCATIONAL SANDBOX (NOT LIVE TELEMETRY)
+                <p className="font-cd-mono text-[11px] text-[#315D91] font-semibold">
+                  SIMULATED EDUCATIONAL SANDBOX · NOT LIVE TELEMETRY
                 </p>
                 <h4 className="font-cd-heading text-xl font-semibold text-[#030509]">
                   What-If NOAA Scale &amp; Technology Advisory Simulator
@@ -382,7 +373,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
 
               <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                  <p className="font-cd-mono text-[11px] text-[#475569]">SIMULATED AURORAL REACH</p>
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED AURORAL REACH</p>
                   <p className="font-cd-mono text-lg font-semibold text-[#030509] mt-1">
                     ~{simOvalLat}° Geomag Lat
                   </p>
@@ -395,7 +386,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                   </p>
                 </div>
                 <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                  <p className="font-cd-mono text-[11px] text-[#475569]">SIMULATED HF RADIO &amp; AVIATION</p>
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED HF RADIO &amp; AVIATION</p>
                   <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
                     {simR >= 3
                       ? 'Wide sunlit-side HF radio blackout possible for ~1h; polar HF degraded if S-scale ≥ 1.'
@@ -405,7 +396,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                   </p>
                 </div>
                 <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                  <p className="font-cd-mono text-[11px] text-[#475569]">SIMULATED SATELLITE &amp; GNSS</p>
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED SATELLITE &amp; GNSS</p>
                   <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
                     {simS >= 3 || simG >= 3
                       ? 'Elevated LEO drag, spacecraft surface charging, and single-frequency GNSS scintillation possible.'
@@ -415,7 +406,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                   </p>
                 </div>
                 <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                  <p className="font-cd-mono text-[11px] text-[#475569]">SIMULATED POWER &amp; GROUND SAFETY</p>
+                  <p className="font-cd-mono text-[11px] text-[#64748B]">SIMULATED POWER &amp; GROUND SAFETY</p>
                   <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
                     {simG >= 4
                       ? 'High-latitude utilities actively manage GICs & voltage control; people on the ground remain shielded.'
@@ -429,15 +420,13 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
           </div>
         </div>
 
-        {/* Spacecraft Avionics Digital Logic & TMR Majority Voter Simulator */}
+        {/* Team 13 · Radiation-Hardened Digital Logic & TMR Majority Voter Simulator */}
         <div className="rounded-[14px] border border-[#CBD5E1] bg-white p-6 md:p-8 mb-12">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#E2E8F0]">
             <div>
-              <div className="flex flex-wrap items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold mb-1">
+              <div className="flex items-center gap-2 text-[#315D91] font-cd-mono text-xs font-semibold mb-1">
                 <Cpu className="w-4 h-4" />
-                <span>SPACECRAFT AVIONICS · DIGITAL LOGIC, FSM &amp; TMR GATE LAB</span>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#1E40AF]">Our explanation</span>
+                <span>TEAM 13 · DIGITAL LOGIC, RTL FSM &amp; AVIONICS TMR GATE LAB</span>
               </div>
               <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">
                 Formal Boolean Alert Gates &amp; Triple Modular Redundancy Voter
@@ -453,7 +442,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
               <p className="text-xs font-semibold text-[#080F1D]">
                 Combinational Sensor Inputs (matching <code className="font-cd-mono">space_weather_alert_fsm.v</code>)
               </p>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Combinational sensor inputs">
+              <div className="flex flex-wrap gap-2">
                 {([
                   { key: 'rGe1', label: 'R1+ Flare (r_ge_1)' },
                   { key: 'sGe1', label: 'S1+ Proton (s_ge_1)' },
@@ -466,7 +455,6 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                     <button
                       key={item.key}
                       type="button"
-                      aria-pressed={active}
                       onClick={() =>
                         setGateInputs((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
                       }
@@ -497,8 +485,8 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                     }`}
                   >
                     <p className="font-cd-mono text-xs font-semibold text-[#030509]">{g.name}</p>
-                    <p className="font-cd-mono text-[10px] text-[#475569]">{g.eq}</p>
-                    <p className={`font-cd-mono text-sm font-semibold mt-1 ${g.val ? 'text-[#315D91]' : 'text-[#475569]'}`}>
+                    <p className="font-cd-mono text-[10px] text-[#64748B]">{g.eq}</p>
+                    <p className={`font-cd-mono text-sm font-semibold mt-1 ${g.val ? 'text-[#315D91]' : 'text-[#64748B]'}`}>
                       {g.val ? 'HIGH (1)' : 'LOW (0)'}
                     </p>
                   </div>
@@ -508,7 +496,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
 
             <div className="lg:col-span-5 rounded-[12px] bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-4">
               <div>
-                <p className="font-cd-mono text-[11px] text-[#475569]">SPACECRAFT SEU PROTECTION · TMR MAJORITY GATE</p>
+                <p className="font-cd-mono text-[11px] text-[#64748B]">SPACECRAFT SEU PROTECTION · TMR MAJORITY GATE</p>
                 <p className="text-xs text-[#334155] mt-1">
                   Toggle bit flips across redundant FPGA latches (<code className="font-cd-mono">Y = A·B + B·C + A·C</code>):
                 </p>
@@ -552,24 +540,17 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
           {/* Glossary */}
           <div id="glossary-panel" className="lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#315D91]" />
                 <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">
                   Verified Space Weather Glossary
                 </h3>
-                <span className="font-cd-mono text-[11px] text-[#1E40AF]">Our explanation</span>
               </div>
-              <div
-                className="flex items-center gap-1 p-1 rounded-[9px] bg-[#E2E8F0]/70"
-                role="tablist"
-                aria-label="Filter glossary by difficulty level"
-              >
+              <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#E2E8F0]/70">
                 {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
-                    role="tab"
-                    aria-selected={glossaryLevel === lvl}
                     onClick={() => {
                       setGlossaryLevel(lvl);
                       setHighlightedTerm(null);
@@ -620,10 +601,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
           {/* Classroom Quiz */}
           <div className="lg:col-span-5">
             <div className="flex items-center justify-between gap-4 mb-5">
-              <div className="flex items-center gap-2.5">
-                <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">Classroom Knowledge Check</h3>
-                <span className="font-cd-mono text-[11px] text-[#1E40AF]">Our explanation</span>
-              </div>
+              <h3 className="font-cd-heading text-2xl font-semibold text-[#030509]">Classroom Knowledge Check</h3>
               {answeredCount > 0 && (
                 <button
                   type="button"
@@ -647,7 +625,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
 
                 return (
                   <div key={q.id} className="rounded-[14px] border border-[#CBD5E1] bg-white p-5">
-                    <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px] text-[#475569] mb-1">
+                    <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px] text-[#64748B] mb-1">
                       <span>QUESTION 0{qIdx + 1} · {q.concept.toUpperCase()}</span>
                       <span className="text-[#315D91]">{q.difficulty}</span>
                     </div>
@@ -663,7 +641,7 @@ export const LightRealmEducation: React.FC<LightRealmEducationProps> = ({
                           } else if (selected) {
                             cls = 'border-rose-500 bg-rose-50 text-rose-950';
                           } else {
-                            cls = 'border-[#E2E8F0] bg-white text-[#475569]';
+                            cls = 'border-[#E2E8F0] bg-white text-[#64748B]';
                           }
                         }
                         return (

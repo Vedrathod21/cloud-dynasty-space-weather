@@ -11,23 +11,17 @@ import { DatasetHealthPanel } from './components/DatasetHealthPanel';
 import { EventTimeline } from './components/EventTimeline';
 import { AiExplainerPanel } from './components/AiExplainerPanel';
 import { LightRealmEducation } from './components/LightRealmEducation';
+import { DeliverablesHub } from './components/DeliverablesHub';
 import type {
   AiProviderPreference,
   ExplanationResponse,
+  PackageManifest,
   ScaleStatus,
   SolarEvent,
   SpaceWeatherSnapshot,
 } from './types/spaceWeather';
 
 const SUN_EARTH_DIAGRAM_URI = `data:image/svg+xml;utf8,${encodeURIComponent(SUN_EARTH_DIAGRAM_SVG)}`;
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 function scaleToneClasses(level: number, provenance: string): string {
   if (provenance === 'UNAVAILABLE') return 'text-[#929CAB]';
@@ -102,6 +96,8 @@ export default function App() {
     }
   }, [pollIntervalMs, useLocalTime, audienceLevel, providerPreference]);
 
+  const [manifest, setManifest] = useState<PackageManifest | null>(null);
+  const [manifestError, setManifestError] = useState<string | null>(null);
   const [heroView, setHeroView] = useState<'explorer' | 'schematic'>('explorer');
   const [auroraFxEnabled, setAuroraFxEnabled] = useState<boolean>(() => {
     try {
@@ -295,11 +291,23 @@ export default function App() {
   );
 
   useEffect(() => {
+    const manifestAbort = new AbortController();
     fetchTelemetry(false);
+    fetch('/api/package/manifest', { signal: manifestAbort.signal })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.error) setManifestError(data.error);
+        else setManifest(data as PackageManifest);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setManifestError('Unable to load Cloud Dynasty package manifest.');
+      });
 
     return () => {
       telemetryAbortRef.current?.abort();
       explainAbortRef.current?.abort();
+      manifestAbort.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -323,7 +331,7 @@ export default function App() {
       providerPreference,
     });
     const el = document.getElementById('briefing');
-    if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
   const handleCuriosityPrompt = useCallback(
@@ -335,65 +343,10 @@ export default function App() {
         providerPreference,
       });
       const el = document.getElementById('briefing');
-      if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
     },
     [requestExplanation, selectedEvent?.id, audienceLevel, providerPreference]
   );
-
-  const firstScreenBrief = useMemo(() => {
-    if (!snapshot) {
-      return {
-        whatHappened: 'Connecting to live NOAA SWPC and NASA DONKI telemetry feeds.',
-        whatHappenedMeta: 'Awaiting telemetry',
-        howStrong: 'Checking NOAA R (radio), S (radiation), and G (geomagnetic) scales.',
-        howStrongMeta: 'Awaiting scales',
-        whatAffected: 'Impacts on HF radio, GNSS/GPS, satellites, aurora reach, and power monitoring will summarize once telemetry loads.',
-        whatAffectedMeta: 'Surface life remains shielded',
-      };
-    }
-
-    const leadEvent = snapshot.events[0] ?? null;
-    const whatHappened = leadEvent
-      ? `${leadEvent.title} (${leadEvent.officialClassification})`
-      : 'Quiet solar-terrestrial background; no major flares or geomagnetic storm bulletins active.';
-    const whatHappenedMeta = leadEvent
-      ? `${leadEvent.source} · ${leadEvent.startTimeUtc.slice(0, 16).replace('T', ' ')} UTC`
-      : `Checked ${snapshot.fetchedAtUtc.slice(11, 16)} UTC`;
-
-    const { r, s, g } = snapshot.scales;
-    const peakKp = snapshot.analytics.maxKp24h !== null ? `24h peak Kp ${snapshot.analytics.maxKp24h.toFixed(1)}` : 'Kp unavailable';
-    const forecastPeak =
-      snapshot.kpForecastSeries && snapshot.kpForecastSeries.length > 0
-        ? Math.max(...snapshot.kpForecastSeries.map((k) => k.kpValue))
-        : null;
-    const howStrong = `${r.label} · ${s.label} · ${g.label}`;
-    const howStrongMeta =
-      forecastPeak !== null
-        ? `${peakKp} · 3-day NOAA outlook peak Kp ${forecastPeak.toFixed(1)}`
-        : peakKp;
-
-    const maxScale = Math.max(r.level, s.level, g.level);
-    const whatAffected =
-      maxScale === 0
-        ? 'HF radio, GNSS/GPS, satellites, and power grids remain at nominal background sensitivity; auroras stay near polar ovals.'
-        : [
-            r.level >= 1 ? 'Sunlit HF radio fading possible' : null,
-            s.level >= 1 ? 'Polar HF & satellite particle caution' : null,
-            g.level >= 1 ? 'High-latitude aurora expansion, minor GNSS scintillation & power monitoring' : null,
-          ]
-            .filter(Boolean)
-            .join('; ') + '.';
-    const whatAffectedMeta = 'Surface life stays shielded by Earth’s atmosphere and magnetic field';
-
-    return {
-      whatHappened,
-      whatHappenedMeta,
-      howStrong,
-      howStrongMeta,
-      whatAffected,
-      whatAffectedMeta,
-    };
-  }, [snapshot]);
 
   const scaleList: ScaleStatus[] = snapshot
     ? [snapshot.scales.r, snapshot.scales.s, snapshot.scales.g]
@@ -440,12 +393,6 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-[#030509] text-[#F4F3EF] flex flex-col relative ${auroraFxEnabled ? '' : 'cd-fx-reduced'}`}>
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-[8px] focus:bg-[#101827] focus:text-[#F4F3EF] focus:border focus:border-[#C8A96B]"
-      >
-        Skip to main content
-      </a>
       <AuroraParticleField
         enabled={auroraFxEnabled}
         solarWindSpeed={snapshot?.latestSolarWind?.speedKms ?? null}
@@ -470,28 +417,28 @@ export default function App() {
               Observatory
             </a>
             <a
-              href="#sky-weather"
-              className="hover:text-[#F4F3EF] border-b border-transparent hover:border-[#AAB7C8] py-1 transition-colors whitespace-nowrap shrink-0"
-            >
-              Sky &amp; Imagery
-            </a>
-            <a
-              href="#telemetry"
-              className="hover:text-[#F4F3EF] border-b border-transparent hover:border-[#AAB7C8] py-1 transition-colors whitespace-nowrap shrink-0"
-            >
-              Telemetry
-            </a>
-            <a
               href="#events"
               className="hover:text-[#F4F3EF] border-b border-transparent hover:border-[#AAB7C8] py-1 transition-colors whitespace-nowrap shrink-0"
             >
               Events
             </a>
             <a
+              href="#briefing"
+              className="hover:text-[#F4F3EF] border-b border-transparent hover:border-[#AAB7C8] py-1 transition-colors whitespace-nowrap shrink-0"
+            >
+              Briefing
+            </a>
+            <a
               href="#light-realm"
               className="hover:text-[#F4F3EF] border-b border-transparent hover:border-[#AAB7C8] py-1 transition-colors whitespace-nowrap shrink-0"
             >
-              Learn
+              Light Realm
+            </a>
+            <a
+              href="#deliverables"
+              className="hover:text-[#F4F3EF] border-b border-transparent hover:border-[#AAB7C8] py-1 transition-colors whitespace-nowrap shrink-0"
+            >
+              Deliverables
             </a>
           </nav>
 
@@ -514,7 +461,7 @@ export default function App() {
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="flex-1 relative z-10">
+      <main className="flex-1 relative z-10">
         {/* 01 · THE ENTRANCE */}
         <section id="entrance" className="max-w-[1440px] mx-auto px-6 md:px-10 pt-12 pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
@@ -527,10 +474,10 @@ export default function App() {
                   We were never made to fit the sky.
                 </h1>
                 <p className="font-cd-heading italic text-xl md:text-2xl text-[#D9E0E8] mt-3">
-                  Live Solar Telemetry, Official Forecasts &amp; Clear Science.
+                  Beyond Boundaries, Beyond Time — Built on Vision, United by Purpose.
                 </p>
-                <p className="text-sm md:text-base text-[#A3ADBB] mt-5 leading-relaxed max-w-xl">
-                  Explore real-time NASA DONKI and NOAA SWPC observations, local sky conditions, and plain-language scientific explanations with every card tagged as Observed, Official forecast, or Our explanation.
+                <p className="text-sm md:text-base text-[#929CAB] mt-5 leading-relaxed max-w-xl">
+                  An architectural heliophysics observatory synthesizing NASA DONKI solar records, NOAA SWPC GOES &amp; L1 telemetry, Open-Meteo sky weather, and dual-verified scientific explanations with strict measurement provenance.
                 </p>
               </div>
 
@@ -562,15 +509,9 @@ export default function App() {
                 <span className="font-cd-mono text-[11px] text-[#929CAB]">
                   SUN–EARTH VISUALIZER
                 </span>
-                <div
-                  role="tablist"
-                  aria-label="Hero solar visualizer view"
-                  className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]"
-                >
+                <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]">
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={heroView === 'explorer'}
                     onClick={() => setHeroView('explorer')}
                     className={`px-3 py-1 text-xs font-medium rounded-[6px] transition-colors ${
                       heroView === 'explorer' ? 'bg-[#101827] text-[#C8A96B]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -580,8 +521,6 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={heroView === 'schematic'}
                     onClick={() => setHeroView('schematic')}
                     className={`px-3 py-1 text-xs font-medium rounded-[6px] transition-colors ${
                       heroView === 'schematic' ? 'bg-[#101827] text-[#C8A96B]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -617,11 +556,7 @@ export default function App() {
 
           {/* Workspace Control, Polling & Freshness Bar */}
           <div className="mt-10 pt-6 border-t border-[#252F3D] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div
-              role="status"
-              aria-live="polite"
-              className="font-cd-mono text-xs text-[#929CAB] flex flex-wrap items-center gap-x-2.5 gap-y-1"
-            >
+            <div className="font-cd-mono text-xs text-[#929CAB] flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span>
                 Overall Feed Status:{' '}
                 <strong className="text-[#C8A96B] font-medium uppercase">
@@ -664,7 +599,7 @@ export default function App() {
                   id="poll-interval"
                   value={pollIntervalMs}
                   onChange={(e) => setPollIntervalMs(Number(e.target.value))}
-                  className="px-2.5 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#080F1D] border border-[#252F3D] text-[#F4F3EF] focus:border-[#C8A96B]"
+                  className="px-2.5 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#080F1D] border border-[#252F3D] text-[#F4F3EF] focus:outline-none focus:border-[#C8A96B]"
                 >
                   <option value={0}>Off</option>
                   <option value={60000}>1m</option>
@@ -673,15 +608,9 @@ export default function App() {
                 </select>
               </div>
 
-              <div
-                role="tablist"
-                aria-label="Timestamp display timezone"
-                className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]"
-              >
+              <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#080F1D] border border-[#252F3D]">
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={!useLocalTime}
                   onClick={() => setUseLocalTime(false)}
                   className={`px-2.5 py-1 text-xs font-cd-mono rounded-[6px] transition-colors ${
                     !useLocalTime ? 'bg-[#101827] text-[#F4F3EF]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -691,8 +620,6 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={useLocalTime}
                   onClick={() => setUseLocalTime(true)}
                   className={`px-2.5 py-1 text-xs font-cd-mono rounded-[6px] transition-colors ${
                     useLocalTime ? 'bg-[#101827] text-[#F4F3EF]' : 'text-[#929CAB] hover:text-[#F4F3EF]'
@@ -783,7 +710,7 @@ export default function App() {
                       onChange={(e) =>
                         setAlertPrefs((prev) => ({ ...prev, [item.key]: Number(e.target.value) }))
                       }
-                      className="w-full px-2.5 py-1.5 text-xs font-cd-mono rounded-[7px] bg-[#080F1D] border border-[#252F3D] text-[#F4F3EF] focus:border-[#C8A96B]"
+                      className="w-full px-2.5 py-1.5 text-xs font-cd-mono rounded-[7px] bg-[#080F1D] border border-[#252F3D] text-[#F4F3EF] focus:outline-none focus:border-[#C8A96B]"
                     >
                       <option value={0}>Alerts Off</option>
                       {[1, 2, 3, 4, 5].map((lvl) => (
@@ -838,60 +765,12 @@ export default function App() {
             </div>
           )}
 
-          {/* First-Screen 3-Question Summary: What happened, How strong it is, What it could affect */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6" aria-label="At-a-glance space weather brief">
-            <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface">
-              <div>
-                <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px]">
-                  <span className="text-[#C8A96B] uppercase tracking-[0.12em]">1. What happened</span>
-                  <span className="text-[#86EFAC]">Observed</span>
-                </div>
-                <p className="text-sm font-semibold text-[#F4F3EF] mt-2 leading-snug">
-                  {firstScreenBrief.whatHappened}
-                </p>
-              </div>
-              <p className="font-cd-mono text-[11px] text-[#A3ADBB] mt-3">
-                {firstScreenBrief.whatHappenedMeta}
-              </p>
-            </div>
-
-            <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface">
-              <div>
-                <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px]">
-                  <span className="text-[#C8A96B] uppercase tracking-[0.12em]">2. How strong it is</span>
-                  <span className="text-[#38BDF8]">Official forecast</span>
-                </div>
-                <p className="font-cd-mono text-sm font-semibold text-[#F4F3EF] mt-2 leading-snug">
-                  {firstScreenBrief.howStrong}
-                </p>
-              </div>
-              <p className="font-cd-mono text-[11px] text-[#A3ADBB] mt-3">
-                {firstScreenBrief.howStrongMeta}
-              </p>
-            </div>
-
-            <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface">
-              <div>
-                <div className="flex items-center justify-between gap-2 font-cd-mono text-[11px]">
-                  <span className="text-[#C8A96B] uppercase tracking-[0.12em]">3. What it could affect</span>
-                  <span className="text-[#C8A96B]">Our explanation</span>
-                </div>
-                <p className="text-sm text-[#D9E0E8] mt-2 leading-snug">
-                  {firstScreenBrief.whatAffected}
-                </p>
-              </div>
-              <p className="font-cd-mono text-[11px] text-[#A3ADBB] mt-3">
-                {firstScreenBrief.whatAffectedMeta}
-              </p>
-            </div>
-          </div>
-
           {/* Visitor Deterministic Brief, Role Lenses & Real Observation Exports */}
           <VisitorGuideDeck
             snapshot={snapshot}
             onJumpToSection={(sectionId) => {
               const el = document.getElementById(sectionId);
-              if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
             }}
             onSelectAudienceDepth={setAudienceLevel}
           />
@@ -910,11 +789,9 @@ export default function App() {
                       className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#A3ADBB]">
+                        <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#929CAB]">
                           <span>NOAA {scale.category}-SCALE</span>
-                          <span className="text-[#86EFAC]">
-                            {scale.provenance === 'UNAVAILABLE' ? 'Observed · Unavailable' : 'Observed'}
-                          </span>
+                          <span>{scale.provenance}</span>
                         </div>
                         <p
                           className={`font-cd-mono text-2xl font-semibold mt-2 ${scaleToneClasses(
@@ -925,26 +802,24 @@ export default function App() {
                           {scale.label}
                         </p>
                       </div>
-                      <p className="text-xs text-[#A3ADBB] mt-3 leading-relaxed">{scale.minorEffects}</p>
+                      <p className="text-xs text-[#929CAB] mt-3 leading-relaxed">{scale.minorEffects}</p>
                     </div>
                   ))}
 
                   {snapshot && (
                     <div className="rounded-[14px] border border-[#252F3D] bg-[#080F1D] p-5 flex flex-col justify-between cd-glow-surface">
                       <div>
-                        <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#A3ADBB]">
+                        <div className="flex items-center justify-between gap-2 font-cd-mono text-xs text-[#929CAB]">
                           <span>L1 SOLAR WIND</span>
-                          <span className="text-[#86EFAC]">
-                            {snapshot.latestSolarWind ? 'Observed' : 'Observed · Unavailable'}
-                          </span>
+                          <span>{snapshot.latestSolarWind?.provenance ?? 'UNAVAILABLE'}</span>
                         </div>
                         {snapshot.latestSolarWind ? (
                           <div className="flex items-baseline gap-2 mt-2">
                             <span className="font-cd-mono text-2xl font-semibold text-[#F4F3EF]">
                               {snapshot.latestSolarWind.speedKms}
                             </span>
-                            <span className="font-cd-mono text-xs text-[#A3ADBB]">km/s</span>
-                            <span className="text-[#A3ADBB] mx-1">·</span>
+                            <span className="font-cd-mono text-xs text-[#929CAB]">km/s</span>
+                            <span className="text-[#929CAB] mx-1">·</span>
                             <span className="font-cd-mono text-base font-semibold text-[#C8A96B]">
                               Bz{' '}
                               {snapshot.latestSolarWind.bzNt > 0
@@ -954,10 +829,10 @@ export default function App() {
                             </span>
                           </div>
                         ) : (
-                          <p className="font-cd-mono text-xl text-[#A3ADBB] mt-2">Unavailable</p>
+                          <p className="font-cd-mono text-xl text-[#929CAB] mt-2">Unavailable</p>
                         )}
                       </div>
-                      <p className="font-cd-mono text-xs text-[#A3ADBB] mt-3">
+                      <p className="font-cd-mono text-xs text-[#929CAB] mt-3">
                         {snapshot.latestSolarWind
                           ? `Density ${snapshot.latestSolarWind.densityCm3} p/cm³ · Bt ${snapshot.latestSolarWind.btNt} nT`
                           : 'Awaiting DSCOVR/ACE L1 plasma feed'}
@@ -987,19 +862,17 @@ export default function App() {
           )}
 
           {/* 02 · Telemetry Charts (Solar Wind, Kp, Forecast & Event Comparison) */}
-          <div id="telemetry">
-            {snapshot && (
-              <ObservatoryCharts
-                solarWindSeries={snapshot.solarWindSeries}
-                kpSeries={snapshot.kpSeries}
-                kpForecastSeries={snapshot.kpForecastSeries}
-                goesXraySeries={snapshot.goesXraySeries}
-                goesProtonSeries={snapshot.goesProtonSeries}
-                analytics={snapshot.analytics}
-                useLocalTime={useLocalTime}
-              />
-            )}
-          </div>
+          {snapshot && (
+            <ObservatoryCharts
+              solarWindSeries={snapshot.solarWindSeries}
+              kpSeries={snapshot.kpSeries}
+              kpForecastSeries={snapshot.kpForecastSeries}
+              goesXraySeries={snapshot.goesXraySeries}
+              goesProtonSeries={snapshot.goesProtonSeries}
+              analytics={snapshot.analytics}
+              useLocalTime={useLocalTime}
+            />
+          )}
 
           {/* 03 · Recent Events Timeline */}
           <EventTimeline
@@ -1030,6 +903,9 @@ export default function App() {
           audienceLevel={audienceLevel}
           onAudienceLevelChange={setAudienceLevel}
         />
+
+        {/* 06 & 07 · 12-Team Architecture, Design System & Verification */}
+        <DeliverablesHub manifest={manifest} manifestError={manifestError} />
       </main>
 
       {/* Monumental Cloud Dynasty Footer */}
@@ -1040,25 +916,25 @@ export default function App() {
               CLOUD DYNASTY
             </p>
             <p className="font-cd-mono text-xs text-[#C8A96B] mt-2">
-              SPACE WEATHER OBSERVATORY · BUILT FOR CLARITY &amp; SCIENTIFIC ACCURACY
+              BUILT ON VISION · UNITED BY PURPOSE · DEFINED BY INFINITY
             </p>
-            <p className="text-xs text-[#A3ADBB] mt-3 max-w-xl leading-relaxed">
-              Observational telemetry sourced from NOAA Space Weather Prediction Center (SWPC) and NASA CCMC DONKI. Every card is labeled Observed, Official forecast, or Our explanation.
+            <p className="text-xs text-[#929CAB] mt-3 max-w-xl leading-relaxed">
+              Observational telemetry sourced from NOAA Space Weather Prediction Center (SWPC) and NASA CCMC DONKI. Measurements, derived indices, official scales, and AI interpretations are strictly separated.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-xs text-[#A3ADBB]">
+          <div className="flex flex-wrap items-center gap-6 text-xs text-[#929CAB]">
             <a href="#entrance" className="hover:text-[#F4F3EF] transition-colors">
               Observatory
-            </a>
-            <a href="#telemetry" className="hover:text-[#F4F3EF] transition-colors">
-              Telemetry
             </a>
             <a href="#briefing" className="hover:text-[#F4F3EF] transition-colors">
               AI Briefing
             </a>
             <a href="#light-realm" className="hover:text-[#F4F3EF] transition-colors">
               Light Realm
+            </a>
+            <a href="#deliverables" className="hover:text-[#F4F3EF] transition-colors">
+              Architecture
             </a>
           </div>
         </div>
