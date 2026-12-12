@@ -60,6 +60,17 @@ html {
   text-wrap: balance;
 }
 
+/* WCAG 2.2 accessible keyboard focus indicators */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #C8A96B;
+  outline-offset: 2px;
+}
+
+#light-realm :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #315D91;
+  outline-offset: 2px;
+}
+
 .cd-btn-metallic {
   border: 1px solid rgba(200, 169, 107, 0.48);
   background: linear-gradient(135deg, rgba(16, 24, 39, 0.92), rgba(8, 15, 29, 0.96));
@@ -124,6 +135,22 @@ html {
   opacity: 0.25;
 }
 
+.cd-fx-reduced .animate-spin,
+.cd-fx-reduced .animate-pulse {
+  animation: none !important;
+}
+
+/* Keyboard-accessible focus rings across dark & light surfaces */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #C8A96B;
+  outline-offset: 2px;
+}
+
+#light-realm :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #1E40AF;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -135,6 +162,7 @@ html {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

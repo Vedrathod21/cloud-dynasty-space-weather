@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Compass, Download, Eye, GraduationCap, Sparkles } from 'lucide-react';
+import { BookOpen, Compass, Download, Eye, GraduationCap, Lock, Sparkles } from 'lucide-react';
 import type { SpaceWeatherSnapshot } from '../types/spaceWeather';
 
 type VisitorLens = 'explorer' | 'student' | 'educator' | 'skywatcher';
@@ -28,6 +28,49 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
   onSelectAudienceDepth,
 }) => {
   const [lens, setLens] = useState<VisitorLens>('explorer');
+  const [showPitchDrawer, setShowPitchDrawer] = useState(false);
+  const [pitchPin, setPitchPin] = useState('');
+  const [pitchLoading, setPitchLoading] = useState(false);
+  const [pitchStatus, setPitchStatus] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+
+  const handleDownloadPitchDeckPdf = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pitchPin.trim() || pitchLoading) return;
+    setPitchLoading(true);
+    setPitchStatus(null);
+    try {
+      const res = await fetch('/api/pitch-deck/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pitchPin.trim() }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || 'Access denied. Please verify your presenter PIN.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cloud-dynasty-jury-pitch-deck.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setPitchPin('');
+      setPitchStatus({
+        type: 'success',
+        message: 'Verified. Executive Jury Pitch Deck PDF downloaded.',
+      });
+    } catch (err: unknown) {
+      setPitchStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Unable to unlock PDF brief.',
+      });
+    } finally {
+      setPitchLoading(false);
+    }
+  };
 
   const plainSummary = useMemo(() => {
     if (!snapshot) {
@@ -144,15 +187,19 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
     <div className="mt-6 rounded-[14px] border border-[#252F3D] bg-[#080F1D]/90 p-5 md:p-6 space-y-5 cd-glow-surface">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#252F3D]">
         <div className="space-y-1.5">
-          <p className="font-cd-mono text-[11px] tracking-[0.16em] text-[#C8A96B]">
-            RIGHT NOW IN SPACE WEATHER · DETERMINISTIC BRIEF
-          </p>
+          <div className="flex flex-wrap items-center gap-2 font-cd-mono text-[11px]">
+            <span className="text-[#C8A96B] tracking-[0.16em]">
+              RIGHT NOW IN SPACE WEATHER · VISITOR PATH
+            </span>
+            <span aria-hidden="true" className="text-[#A3ADBB]">·</span>
+            <span className="text-[#C8A96B]">Our explanation</span>
+          </div>
           <p className="text-sm md:text-base text-[#F4F3EF] leading-relaxed max-w-4xl">
             {plainSummary}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#030509] border border-[#252F3D] self-start shrink-0">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#030509] border border-[#252F3D] self-start shrink-0" role="group" aria-label="Choose visitor perspective">
           {([
             { id: 'explorer', label: 'Explorer', icon: Compass },
             { id: 'student', label: 'Student', icon: BookOpen },
@@ -164,6 +211,7 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={lens === item.id}
                 onClick={() => {
                   setLens(item.id);
                   const d = lensDetails[item.id].depth;
@@ -172,7 +220,7 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[7px] transition-colors whitespace-nowrap shrink-0 ${
                   lens === item.id
                     ? 'bg-[#101827] text-[#C8A96B] border border-[#C8A96B]/45'
-                    : 'text-[#929CAB] hover:text-[#F4F3EF]'
+                    : 'text-[#A3ADBB] hover:text-[#F4F3EF]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -223,6 +271,17 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
 
           <button
             type="button"
+            onClick={() => setShowPitchDrawer((v) => !v)}
+            aria-expanded={showPitchDrawer}
+            aria-controls="presenter-pdf-drawer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-[9px] border border-[#252F3D] bg-[#030509] text-[#D9E0E8] hover:border-[#C8A96B] transition-colors whitespace-nowrap"
+          >
+            <Lock className="w-3.5 h-3.5 text-[#C8A96B]" />
+            Presenter Brief PDF
+          </button>
+
+          <button
+            type="button"
             onClick={() => onJumpToSection(activeLens.target)}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-[9px] cd-btn-metallic text-[#F4F3EF] whitespace-nowrap"
           >
@@ -231,6 +290,59 @@ export const VisitorGuideDeck: React.FC<VisitorGuideDeckProps> = ({
           </button>
         </div>
       </div>
+
+      {showPitchDrawer && (
+        <div
+          id="presenter-pdf-drawer"
+          className="pt-4 border-t border-[#252F3D] flex flex-col md:flex-row md:items-center justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <p className="font-cd-mono text-[11px] text-[#C8A96B]">
+              PIN-PROTECTED EXECUTIVE PRESENTATION &amp; JURY BRIEF PDF
+            </p>
+            <p className="text-xs text-[#A3ADBB] leading-relaxed">
+              Verified presenters can unlock the full Cloud Dynasty speaking script, demo choreography, Q&amp;A briefing, and scorecard PDF directly from the server.
+            </p>
+          </div>
+
+          <form onSubmit={handleDownloadPitchDeckPdf} className="flex flex-wrap items-center gap-2 shrink-0">
+            <label htmlFor="pitch-deck-pin-input" className="sr-only">
+              Presenter access PIN
+            </label>
+            <input
+              id="pitch-deck-pin-input"
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={32}
+              value={pitchPin}
+              onChange={(e) => setPitchPin(e.target.value)}
+              placeholder="Enter access PIN"
+              className="w-40 px-3 py-1.5 text-xs font-cd-mono rounded-[8px] bg-[#030509] border border-[#252F3D] text-[#F4F3EF] placeholder:text-[#929CAB] focus:border-[#C8A96B]"
+            />
+            <button
+              type="submit"
+              disabled={pitchLoading || !pitchPin.trim()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-[8px] border border-[#C8A96B]/60 bg-[#101827] text-[#F4F3EF] hover:border-[#C8A96B] transition-colors disabled:opacity-45 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5 text-[#C8A96B]" />
+              {pitchLoading ? 'Verifying...' : 'Unlock & Download PDF'}
+            </button>
+          </form>
+
+          {pitchStatus && (
+            <p
+              role={pitchStatus.type === 'error' ? 'alert' : 'status'}
+              aria-live="polite"
+              className={`text-xs font-cd-mono ${
+                pitchStatus.type === 'error' ? 'text-rose-300' : 'text-[#86EFAC]'
+              }`}
+            >
+              {pitchStatus.message}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 };

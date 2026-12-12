@@ -821,8 +821,9 @@ async function fetchAndBuildSnapshot(): Promise<SpaceWeatherSnapshot> {
 
   const describeRejection = (label: string, res: PromiseSettledResult<{ data: Array<Record<string, any>> | null }>): string => {
     if (res.status === 'rejected') {
-      const msg = res.reason instanceof Error ? res.reason.message : String(res.reason);
-      return `${label}: ${msg}`;
+      const rawMsg = res.reason instanceof Error ? res.reason.message : String(res.reason);
+      const safeMsg = rawMsg.replace(/([?&]api_key=)[^&\s]+/gi, '$1REDACTED');
+      return `${label}: ${safeMsg}`;
     }
     return `${label}: unexpected payload`;
   };
